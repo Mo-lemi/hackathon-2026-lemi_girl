@@ -1,0 +1,49 @@
+"""Sector Dashboard: all organisations combined, percentages only, suppressed."""
+import pandas as pd
+import streamlit as st
+
+from core.reports import build_report
+from core.ui import period_filter, setup
+
+ctx = setup("Sector Dashboard")
+template = ctx["templates"]["sector_overview"]
+fields = ctx["fields"]
+
+st.title("Sector Dashboard")
+st.write("Anonymised trends across all participating organisations, for funding advocacy. "
+         "Percentages only. Any group smaller than 5 is hidden.")
+
+data, period = period_filter(ctx["records"])
+st.caption(f"{data['org'].nunique()} organisations · {period}")
+
+results = build_report(data, template, fields)
+percents = [r for r in results if r["type"] == "percent"]
+shares = [r for r in results if r["type"] == "share"]
+
+# Headline quality indicators.
+cols = st.columns(max(len(percents), 1))
+for col, r in zip(cols, percents):
+    col.metric(r["label"], r["display"].loc["Total", "%"] or "n/a",
+               help=f"Out of {r['display'].loc['Total', 'Out of']} clients")
+
+# How cases break down (each bar is a % of the total).
+chart_cols = st.columns(2)
+for i, r in enumerate(shares):
+    with chart_cols[i % 2]:
+        st.markdown(f"**{r['label']}** (% of total)")
+        st.bar_chart(r["chart"], horizontal=True, y_label="", x_label="%")
+        hidden = r["chart"].index[r["chart"].iloc[:, 0].isna()].tolist()
+        if hidden:
+            st.caption("Hidden (fewer than 5): " + ", ".join(hidden))
+
+# Trend of the quality indicators per quarter (suppressed per quarter).
+st.subheader("Trend by quarter")
+percent_only = {"indicators": [i for i in template["indicators"] if i["type"] == "percent"]}
+trend = {}  # {indicator label: {quarter: %}}
+for quarter, q_data in ctx["records"].groupby("quarter"):
+    for r in build_report(q_data, percent_only, fields):
+        # Read the already-suppressed Total; "hidden" becomes a gap in the line.
+        shown = r["display"].loc["Total", "%"]
+        trend.setdefault(r["label"], {})[quarter] = (
+            float(shown.rstrip("%")) if shown.endswith("%") else None)
+st.line_chart(pd.DataFrame(trend).sort_index(), y_label="%")
