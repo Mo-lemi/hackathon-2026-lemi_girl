@@ -1,4 +1,58 @@
-# Hackathon-2026
+# Hackathon-2026: Team Lemi_girl
+
+16 Days of Activism Technology Hackathon, 5 December 2026 (Celsiq Data x WeThinkCode_).
+
+## Team
+| | |
+|---|---|
+| **Team name** | Lemi_girl |
+| **Member** | Molemi Molokoane (team lead, solo) |
+| **GitHub** | [Mo-lemi](https://github.com/Mo-lemi) |
+
+## Problem statement
+**Problem Statement 3: Automated Compliance Reporting & Sector-Wide Impact Insights.**
+
+## Solution overview
+_Work in progress. Final version to be written on the day._
+
+An intake-to-reporting pipeline for GBV NGOs, built in Streamlit:
+
+1. **Intake:** social workers capture standardised case metrics at the point of service. Each record
+   is linked to an anonymised **Client File Number** (a keyed hash of the organisation's own register
+   number, so the raw number is never stored).
+2. **Reports:** DSD and donor report templates are generated automatically from the captured data.
+   The report fields come from a config file, so a new template can be added without changing code.
+3. **Sector Dashboard:** anonymised, aggregated trends across organisations, for funding advocacy.
+
+**Survivor-safety rules built in:**
+- No names, ID numbers, phone numbers or addresses are captured. Age bands and areas only.
+- Counts below 5 are shown as "<5" in every table, chart and export (small-number suppression).
+- Sector-level figures are shown as percentages with clear denominators.
+- **All data in this project is synthetic (mock) data.** No real survivor, client or organisational
+  data is used.
+
+## How to run
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+Optional: copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and set your own
+secret key. Without it the app runs with a clearly labelled demo key.
+
+## Open-source declarations
+Every third-party library, framework and API used in this project, with its licence:
+
+| Component | Use | Licence |
+|---|---|---|
+| [Streamlit](https://github.com/streamlit/streamlit) | Web app framework | Apache 2.0 |
+| [pandas](https://github.com/pandas-dev/pandas) | Data tables and aggregation | BSD-3-Clause |
+| Python standard library (`sqlite3`, `hmac`, `hashlib`, `tomllib`, `random`) | Storage, hashing, config, mock data | PSF License |
+| [SQLite](https://sqlite.org) (bundled with Python) | Local database | Public domain |
+
+---
+
+## Participant Agreement
+
 ### **PARTICIPANT AGREEMENT, IP ASSIGNMENT & TERMS OF PARTICIPATION**
 
 **Event:** 16 Days of Activism Technology Hackathon

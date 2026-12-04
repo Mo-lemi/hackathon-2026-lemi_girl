@@ -1,0 +1,22 @@
+# Secrets: never commit (hackathon rule)
+.streamlit/secrets.toml
+.env
+.env.*
+
+# Local database (rebuilt from mock data on first run)
+data/
+*.db
+*.sqlite
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
