@@ -1,11 +1,12 @@
-"""Shared setup for every page: page config, safety banner, config + data loading."""
+"""Shared setup for every page: page config, synthetic-data note, config + data loading."""
 import streamlit as st
 
 from core import storage
 from core.anonymise import get_secret_key
 from core.reports import add_periods, field_lookup, load_intake_config, load_templates
 
-APP_NAME = "GBV Reporting Pipeline (demo)"
+APP_NAME = "Khepcha"
+TAGLINE = "Khepcha it once."
 
 
 def setup(page_title):
@@ -18,12 +19,10 @@ def setup(page_title):
     records = add_periods(storage.load_records(), cfg.get("financial_year_start_month", 4))
 
     st.caption("All data in this app is synthetic (mock) data. No real survivor information.")
-    if is_demo_key:
-        st.warning("Running with the DEMO key for Client File Numbers. "
-                   "Set CFN_SECRET_KEY in .streamlit/secrets.toml for real use.", icon="🔑")
+    # The demo-key notice is shown on the Home page only (see home.py), not on every page.
 
     return {"cfg": cfg, "fields": field_lookup(cfg), "templates": load_templates(),
-            "key": key, "records": records}
+            "key": key, "is_demo_key": is_demo_key, "records": records}
 
 
 def period_filter(records, label="Reporting period", key=None):
