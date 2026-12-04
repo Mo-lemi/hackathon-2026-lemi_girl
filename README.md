@@ -98,7 +98,7 @@ By registering for, signing into, or participating in the 16 Days of Activism Te
 ### **Participant Sign-Off (For Printed Check-In Forms)**
 
 > *I confirm that I have read, understood, and agree to the Terms of Participation and Intellectual Property Assignment above.*
-> **Full Name:** ___________________________
-> **ID / Student Number:** ____________________
-> **Signature:** ____________________________
+> **Full Name:** Molemi Molokoane
+> **ID / Student Number:** momolswgc025
+> **Signature:** Molemi Molokoane
 > **Date:** 5 December 2026
