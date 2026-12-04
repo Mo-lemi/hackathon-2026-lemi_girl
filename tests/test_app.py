@@ -1,0 +1,106 @@
+"""App tests: open the real app (app.py) headless with Streamlit's AppTest and click through it.
+
+The database is pointed at a temporary file, so tests never touch the demo data in data/.
+"""
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from streamlit.testing.v1 import AppTest
+
+from core import storage
+
+ROOT = Path(__file__).resolve().parent.parent
+PAGES = ["pages/1_Intake.py", "pages/2_Reports.py", "pages/3_Sector_Dashboard.py"]
+
+
+class AppTestCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.real_db = storage.DB_PATH
+        storage.DB_PATH = Path(self.tmp.name) / "test.db"
+        self.at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+        self.assertFalse(self.at.exception, self.at.exception)
+
+    def tearDown(self):
+        storage.DB_PATH = self.real_db
+        self.tmp.cleanup()
+
+    def open(self, page):
+        self.at.switch_page(page).run()
+        self.assertFalse(self.at.exception, (page, self.at.exception))
+
+
+class TestNavigation(AppTestCase):
+    def test_app_opens_on_home(self):
+        self.assertEqual(self.at.title[0].value, "Khepcha")
+
+    def test_every_page_opens_without_errors(self):
+        for page in PAGES + ["home.py"]:
+            with self.subTest(page):
+                self.open(page)
+
+    def test_sidebar_has_safety_notes_and_demo_tools_on_every_page(self):
+        for page in ["home.py"] + PAGES:
+            with self.subTest(page):
+                self.open(page)
+                labels = [e.label for e in self.at.sidebar.expander]
+                self.assertEqual(labels, ["How survivor data is protected", "Demo tools"])
+
+    def test_no_warning_banners(self):
+        for page in ["home.py"] + PAGES:
+            with self.subTest(page):
+                self.open(page)
+                self.assertEqual(len(self.at.warning), 0)
+
+
+class TestIntake(AppTestCase):
+    def test_saving_a_case_gives_a_cfn_and_never_stores_the_register_number(self):
+        self.open("pages/1_Intake.py")
+        before = len(storage.load_records())
+        self.at.text_input[0].input("MY-REGISTER-777")
+        self.at.button[0].click().run()  # the form's "Save case" button
+        self.assertFalse(self.at.exception, self.at.exception)
+
+        self.assertIn("CFN-", self.at.success[0].value)
+        records = storage.load_records()
+        self.assertEqual(len(records), before + 1)
+        everything = records.astype(str).to_string()
+        self.assertNotIn("MY-REGISTER-777", everything.upper())
+
+    def test_empty_register_number_shows_an_error_and_saves_nothing(self):
+        self.open("pages/1_Intake.py")
+        before = len(storage.load_records())
+        self.at.button[0].click().run()
+        self.assertEqual(len(self.at.error), 1)
+        self.assertEqual(len(storage.load_records()), before)
+
+
+class TestReports(AppTestCase):
+    def test_every_org_and_template_renders(self):
+        self.open("pages/2_Reports.py")
+        orgs = self.at.selectbox[0].options
+        templates = self.at.selectbox[1].options
+        for org in orgs:
+            for template in templates:
+                with self.subTest(org=org, template=template):
+                    self.at.selectbox[0].select(org)
+                    self.at.selectbox[1].select(template)
+                    self.at.run()
+                    self.assertFalse(self.at.exception, self.at.exception)
+
+
+class TestDemoTools(AppTestCase):
+    def test_reset_brings_back_the_mock_data(self):
+        self.open("pages/1_Intake.py")
+        self.at.text_input[0].input("REG-TEMP")
+        self.at.button[0].click().run()
+        added = len(storage.load_records())
+        self.at.sidebar.button[0].click().run()  # "Reset demo data"
+        self.assertFalse(self.at.exception, self.at.exception)
+        self.assertEqual(len(storage.load_records()), added - 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

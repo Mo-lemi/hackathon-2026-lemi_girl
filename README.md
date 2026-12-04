@@ -39,6 +39,14 @@ streamlit run app.py
 Optional: copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and set your own
 secret key. Without it the app runs with a clearly labelled demo key.
 
+Run the tests (Python's built-in `unittest`, nothing extra to install):
+```bash
+python -m unittest -v
+```
+They check the Client File Numbers, that no count from 1 to 4 ever reaches a table, chart or
+CSV export, and click through every page of the app headless. They use a temporary database,
+so the demo data is not touched.
+
 ## Open-source declarations
 Every third-party library, framework and API used in this project, with its licence:
 

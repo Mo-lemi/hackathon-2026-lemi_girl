@@ -1,4 +1,4 @@
-"""Shared setup for every page: page config, synthetic-data note, config + data loading."""
+"""Shared setup for every page: page config, back-to-Home link, config + data loading."""
 import streamlit as st
 
 from core import storage
@@ -18,8 +18,10 @@ def setup(page_title):
     storage.init_db(cfg, key)  # cheap: only fills mock data when the table is empty
     records = add_periods(storage.load_records(), cfg.get("financial_year_start_month", 4))
 
-    st.caption("All data in this app is synthetic (mock) data. No real survivor information.")
+    # Every page except Home gets a link back to Home at the top.
     # The demo-key notice is shown on the Home page only (see home.py), not on every page.
+    if page_title != "Home":
+        st.page_link("home.py", label="Home", icon=":material/arrow_back:")
 
     return {"cfg": cfg, "fields": field_lookup(cfg), "templates": load_templates(),
             "key": key, "is_demo_key": is_demo_key, "records": records}
