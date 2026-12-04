@@ -47,6 +47,16 @@ def add_periods(df, fy_start_month=4):
     return out
 
 
+def quarter_months(quarter, fy_start_month=4):
+    """ "2026/27 Q3" -> "Oct–Dec 2026" (DSD year starts in April, so Q4 is Jan–Mar of the next year)."""
+    fy, q = quarter.split(" Q")
+    first = fy_start_month + (int(q) - 1) * 3        # month number, may go past 12
+    year = int(fy[:4]) + (first - 1) // 12
+    start, end = (first - 1) % 12 + 1, (first + 1) % 12 + 1
+    names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    return f"{names[start - 1]}–{names[end - 1]} {year}"
+
+
 # ---------- filtering and grouping ----------
 def apply_where(df, where):
     """Keep rows that match every [field, operator, value] condition."""
@@ -89,11 +99,18 @@ def _categories(fields, name, df):
     return list(options) if options else sorted(df[name].dropna().unique())
 
 
-def _table(df, fields, by=None, split=None, value=None, column="Count"):
-    """Count rows (or sum `value`) by `by` (rows) and `split` (columns), with Total row/column."""
+OVERALL = "All clients"  # row label for single-value indicators (no breakdown, no Total row)
+COUNT_COL = "Clients"    # column header for counts; "Total" is only used for sums and totals
+
+
+def _table(df, fields, by=None, split=None, value=None, column=COUNT_COL):
+    """Count rows (or sum `value`) by `by` (rows) and `split` (columns), with Total row/column.
+
+    With no `by` the table is one cell, labelled OVERALL (a "Total" row would just repeat it).
+    """
     df = df.assign(_v=df[value] if value else 1)
     if not by:
-        return pd.DataFrame({column: [df["_v"].sum()]}, index=["Total"])
+        return pd.DataFrame({column: [df["_v"].sum()]}, index=[OVERALL]).astype(int)
 
     df = _explode(df, by, fields)
     rows = _categories(fields, by, df)
@@ -111,6 +128,24 @@ def _table(df, fields, by=None, split=None, value=None, column="Count"):
     return t.astype(int)
 
 
+def _drop_empty(counts, hide):
+    """Drop rows/columns named in `hide` (e.g. "None") when they hold no clients at all.
+
+    Only empty ones are dropped, so the Total still adds up. Used on COUNT tables; sums and
+    percentages reuse the rows that survive here so everything stays lined up.
+    """
+    inner_cols = [c for c in counts.columns if c != "Total"]
+    inner_rows = [r for r in counts.index if r != "Total"]
+    rows = [r for r in inner_rows if r in hide and (counts.loc[r, inner_cols] == 0).all()]
+    cols = [c for c in inner_cols if c in hide and (counts.loc[inner_rows, c] == 0).all()]
+    return counts.drop(index=rows, columns=cols)
+
+
+def _hide(ind):
+    """Categories to leave out when empty. Config key `hide_if_zero`, default ["None"]."""
+    return ind.get("hide_if_zero", ["None"])
+
+
 def _chart(values, mask):
     """Numbers safe for charts: hidden cells -> NaN, Total row/column removed."""
     safe = values.astype(float).mask(mask)
@@ -119,26 +154,28 @@ def _chart(values, mask):
 
 # ---------- indicators ----------
 def _count(df, ind, fields):
-    counts = _table(df, fields, ind.get("by"), ind.get("split"))
+    counts = _drop_empty(_table(df, fields, ind.get("by"), ind.get("split")), _hide(ind))
     mask = suppression_mask(counts, THRESHOLD)
     return to_display(counts, mask), _chart(counts, mask)
 
 
 def _sum(df, ind, fields):
     by, split = ind.get("by"), ind.get("split")
-    values = _table(df, fields, by, split, value=ind["field"], column="Total")
     # Hide a sum when FEWER THAN 5 PEOPLE contribute to it, not when the sum itself is small.
-    people = _table(df, fields, by, split, column="Total")
+    people = _drop_empty(_table(df, fields, by, split, column="Total"), _hide(ind))
+    values = _table(df, fields, by, split, value=ind["field"], column="Total")
+    values = values.reindex(index=people.index, columns=people.columns)
     mask = suppression_mask(people, THRESHOLD)
     return to_display(values, mask, hidden_label="hidden (<5 clients)"), _chart(values, mask)
 
 
 def _percent(df, ind, fields):
     by = ind.get("by")
-    num = _table(apply_where(df, ind["numerator_where"]), fields, by)["Count"]
-    den = _table(df, fields, by)["Count"]
-    num_mask = suppression_mask(num.to_frame())["Count"]
-    den_mask = suppression_mask(den.to_frame())["Count"]
+    den = _drop_empty(_table(df, fields, by), _hide(ind))[COUNT_COL]
+    num = _table(apply_where(df, ind["numerator_where"]), fields, by)[COUNT_COL]
+    num = num.reindex(den.index, fill_value=0)
+    num_mask = suppression_mask(num.to_frame())[COUNT_COL]
+    den_mask = suppression_mask(den.to_frame())[COUNT_COL]
     # Also hide when the "did NOT" group is 1-4 people (e.g. 38 of 40 reveals 2 people).
     rest = den - num
     rest_small = (rest > 0) & (rest < THRESHOLD)
@@ -155,10 +192,10 @@ def _percent(df, ind, fields):
 
 
 def _share(df, ind, fields):
-    counts = _table(df, fields, ind.get("by"))
-    mask = suppression_mask(counts, THRESHOLD)["Count"]
-    total = counts.loc["Total", "Count"]
-    pct = (counts["Count"] / total * 100).round(1) if total else counts["Count"] * 0.0
+    counts = _drop_empty(_table(df, fields, ind.get("by")), _hide(ind))
+    mask = suppression_mask(counts, THRESHOLD)[COUNT_COL]
+    total = counts[COUNT_COL].iloc[-1]  # the Total row (or the single overall row)
+    pct = (counts[COUNT_COL] / total * 100).round(1) if total else counts[COUNT_COL] * 0.0
     display = pd.DataFrame(index=counts.index)
     display["% of total"] = ["hidden" if mask[i] else f"{pct[i]:.0f}%" for i in counts.index]
     chart = pct.mask(mask).to_frame("% of total").drop(index="Total", errors="ignore")
@@ -169,14 +206,82 @@ BUILDERS = {"count": _count, "sum": _sum, "percent": _percent, "share": _share}
 
 
 def build_report(records, template, fields):
-    """Return one dict per indicator: id, label, type, note, display, chart."""
+    """Return one dict per indicator, ready for the page. Tables are already suppressed.
+
+    shape: "single" (one number), "breakdown" (`by` only) or "two_way" (`by` + `split`).
+    """
     results = []
     for ind in template["indicators"]:
         data = apply_where(records, ind.get("where"))
         display, chart = BUILDERS[ind["type"]](data, ind, fields)
-        results.append({"id": ind["id"], "label": ind["label"], "type": ind["type"],
-                        "note": ind.get("note", ""), "display": display, "chart": chart})
+        shape = "two_way" if ind.get("split") else ("breakdown" if ind.get("by") else "single")
+        results.append({
+            "id": ind["id"], "label": ind["label"], "type": ind["type"], "shape": shape,
+            "short_label": ind.get("short_label", ind["label"]),
+            "section": ind.get("section", "Other"),
+            "headline": bool(ind.get("headline", False)),
+            "how": describe(ind),
+            "note": ind.get("note", ""), "display": display, "chart": chart,
+        })
     return results
+
+
+def overall_row(result):
+    """The row with the overall figure: the Total row, or the only row of a single value."""
+    return result["display"].iloc[-1]
+
+
+def headline_value(result):
+    """One already-suppressed figure for a headline card, e.g. "174", "<5" or "62%"."""
+    row = overall_row(result)
+    for column in ("%", "Total"):  # percent -> the %, two-way or sum -> the Total column
+        if column in row.index:
+            return row[column]
+    return row.iloc[0]
+
+
+# ---------- "How this is counted" ----------
+OPERATORS = {"==": "is", "!=": "is not", "<=": "is at most", ">=": "is at least",
+             "<": "is under", ">": "is over", "in": "is one of", "contains": "include"}
+
+
+def _words(name):
+    """Field name -> plain words: "hours_to_first_service" -> "hours to first service"."""
+    return name.replace("_", " ")
+
+
+def _conditions(where):
+    parts = []
+    for name, op, value in where or []:
+        if isinstance(value, list):
+            value = ", ".join(map(str, value[:-1])) + " or " + str(value[-1]) if len(value) > 1 else value[0]
+        parts.append(f"{_words(name)} {OPERATORS.get(op, op)} {value}")
+    return " and ".join(parts)
+
+
+def describe(ind):
+    """Plain-English "How this is counted" sentence, built from the indicator's config.
+
+    A template can write its own sentence instead with the key `how`.
+    """
+    if ind.get("how"):
+        return ind["how"]
+    where = _conditions(ind.get("where"))
+    records = f"records where {where}" if where else "all records"
+    kind = ind["type"]
+    if kind == "count":
+        text = records[0].upper() + records[1:]
+    elif kind == "sum":
+        text = f"Sum of {_words(ind['field'])}, for {records}"
+    elif kind == "percent":
+        text = (f"Records where {_conditions(ind['numerator_where'])}, "
+                f"as a % of {records}")
+    else:  # share
+        text = f"Share of {records}"
+    by = [_words(b) for b in (ind.get("by"), ind.get("split")) if b]
+    if by:
+        text += (", split by " if kind == "share" else ", by ") + " and ".join(by)
+    return text + "."
 
 
 def report_to_csv(results):

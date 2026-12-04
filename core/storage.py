@@ -43,13 +43,18 @@ def _connect():
 def init_db(intake_cfg, key, mock_rows=400):
     """Create the table if needed and fill it with mock data if it is empty.
 
-    If the config fields changed since the table was made (e.g. the real DSD fields were added),
-    the demo table is dropped and rebuilt with fresh mock data.
+    If the config changed since the table was made (new fields, e.g. the real DSD fields, or
+    organisations that are no longer in the list), the demo table is dropped and rebuilt with
+    fresh mock data.
     """
     columns = expected_columns(intake_cfg)
     with _connect() as conn:
         existing = [row[1] for row in conn.execute("PRAGMA table_info(records)")]
-        if existing and existing[1:] != list(columns):  # existing[0] is the id column
+        rebuild = existing and existing[1:] != list(columns)  # existing[0] is the id column
+        if existing and not rebuild:
+            stored_orgs = {row[0] for row in conn.execute("SELECT DISTINCT org FROM records")}
+            rebuild = bool(stored_orgs - set(intake_cfg["orgs"]))
+        if rebuild:
             conn.execute("DROP TABLE records")
         column_sql = ", ".join(f"{name} {sql_type}" for name, sql_type in columns.items())
         conn.execute(

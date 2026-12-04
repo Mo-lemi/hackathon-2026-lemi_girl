@@ -11,7 +11,7 @@ import pandas as pd
 from core.anonymise import THRESHOLD
 from core.mock_data import generate_records
 from core.reports import (add_periods, apply_where, build_report, field_lookup,
-                          load_intake_config, load_templates, report_to_csv)
+                          load_intake_config, load_templates, quarter_months, report_to_csv)
 
 SMALL = re.compile(r"^[1-4]$")  # a count of 1-4 written out as text
 
@@ -26,6 +26,13 @@ class TestPeriods(unittest.TestCase):
         df = pd.DataFrame({"intake_date": ["2026-04-01", "2026-12-05", "2027-01-15", "2026-03-31"]})
         self.assertEqual(add_periods(df, 4)["quarter"].tolist(),
                          ["2026/27 Q1", "2026/27 Q3", "2026/27 Q4", "2025/26 Q4"])
+
+
+class TestQuarterMonths(unittest.TestCase):
+    def test_each_dsd_quarter_maps_to_its_months(self):
+        self.assertEqual(quarter_months("2026/27 Q1"), "Apr–Jun 2026")
+        self.assertEqual(quarter_months("2026/27 Q3"), "Oct–Dec 2026")
+        self.assertEqual(quarter_months("2026/27 Q4"), "Jan–Mar 2027")
 
 
 class TestFilters(unittest.TestCase):

@@ -27,10 +27,20 @@ def setup(page_title):
             "key": key, "is_demo_key": is_demo_key, "records": records}
 
 
-def period_filter(records, label="Reporting period", key=None):
-    """Select box for a DSD quarter (or all). Returns (filtered records, period label)."""
+def period_filter(records, label="Reporting period", key=None, placeholder=None):
+    """Select box for a DSD quarter (or all). Returns (filtered records, period label).
+
+    With a placeholder the box starts empty (latest quarter listed first, "All periods" last)
+    and returns (None, None) until something is picked.
+    """
     quarters = sorted(records["quarter"].unique(), reverse=True)
-    choice = st.selectbox(label, ["All periods"] + quarters, key=key)
+    if placeholder:
+        choice = st.selectbox(label, quarters + ["All periods"], index=None,
+                              placeholder=placeholder, key=key)
+        if choice is None:
+            return None, None
+    else:
+        choice = st.selectbox(label, ["All periods"] + quarters, key=key)
     if choice == "All periods":
         return records, choice
     return records[records["quarter"] == choice], choice

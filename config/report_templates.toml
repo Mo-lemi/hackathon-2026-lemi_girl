@@ -15,6 +15,13 @@
 #   split            -> optional: second breakdown (columns). Use sparingly: combining breakdowns
 #                       can identify people in small groups.
 #   note             -> optional text shown under the indicator
+#   section          -> optional group heading on the Reports page, e.g. "Shelter" (default "Other")
+#   headline         -> optional: true = also show as a summary card at the top of the report
+#   short_label      -> optional short name for the summary card, e.g. "Admitted to shelter"
+#   hide_if_zero     -> optional: categories to leave out when they have no clients
+#                       (default ["None"], so "Referred to: None 0" never shows)
+#   how              -> optional: write the "How this is counted" sentence yourself
+#                       (by default it is generated from type / where / field / by)
 #
 # Every table goes through small-number suppression (counts of 1-4 shown as "<5").
 
@@ -26,6 +33,9 @@ description = "Placeholder fields based on typical Victim Empowerment Programme 
 
 [[templates.dsd_quarterly.indicators]]
 id = "new_clients"
+section = "Clients served"
+headline = true
+short_label = "New clients"
 label = "New clients who received services, by age group and sex"
 type = "count"
 by = "age_band"
@@ -33,18 +43,23 @@ split = "sex"
 
 [[templates.dsd_quarterly.indicators]]
 id = "clients_with_disability"
+section = "Clients served"
 label = "New clients with a disability"
 type = "count"
 where = [["disability", "==", "Yes"]]
 
 [[templates.dsd_quarterly.indicators]]
 id = "violence_type"
+section = "Clients served"
 label = "New clients by main type of violence"
 type = "count"
 by = "violence_type"
 
 [[templates.dsd_quarterly.indicators]]
 id = "psychosocial_support"
+section = "Services"
+headline = true
+short_label = "Received counselling"
 label = "Clients who received counselling / psychosocial support, by sex"
 type = "count"
 where = [["services", "contains", "Counselling"]]
@@ -52,12 +67,16 @@ by = "sex"
 
 [[templates.dsd_quarterly.indicators]]
 id = "shelter_admissions"
+section = "Shelter"
+headline = true
+short_label = "Admitted to shelter"
 label = "Clients admitted to shelter"
 type = "count"
 where = [["services", "contains", "Shelter"]]
 
 [[templates.dsd_quarterly.indicators]]
 id = "shelter_bed_nights"
+section = "Shelter"
 label = "Shelter bed-nights"
 type = "sum"
 field = "shelter_nights"
@@ -65,6 +84,7 @@ where = [["services", "contains", "Shelter"]]
 
 [[templates.dsd_quarterly.indicators]]
 id = "children_accompanying"
+section = "Shelter"
 label = "Children accompanying clients into shelter"
 type = "sum"
 field = "children_accompanying"
@@ -72,6 +92,9 @@ where = [["services", "contains", "Shelter"]]
 
 [[templates.dsd_quarterly.indicators]]
 id = "referrals_made"
+section = "Referrals"
+headline = true
+short_label = "Referrals made"
 label = "Referrals made, by receiving service"
 type = "count"
 where = [["referred_to", "!=", "None"]]
@@ -85,12 +108,18 @@ description = "Quality indicators as percentages with clear denominators (surviv
 
 [[templates.donor_results.indicators]]
 id = "service_within_48h"
+section = "Service quality"
+headline = true
+short_label = "First service within 48h"
 label = "% of clients who got a first service within 48 hours of first contact"
 type = "percent"
 numerator_where = [["hours_to_first_service", "<=", 48]]
 
 [[templates.donor_results.indicators]]
 id = "safety_plan_by_disability"
+section = "Service quality"
+headline = true
+short_label = "Have a safety plan"
 label = "% of clients with a safety plan, by disability"
 type = "percent"
 numerator_where = [["safety_plan", "==", "Yes"]]
@@ -99,6 +128,9 @@ note = "Compare clients with and without a disability to spot gaps in access."
 
 [[templates.donor_results.indicators]]
 id = "services_delivered"
+section = "Services"
+headline = true
+short_label = "Services delivered"
 label = "Services delivered (one client can get several)"
 type = "count"
 by = "services"

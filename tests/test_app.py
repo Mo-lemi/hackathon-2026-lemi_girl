@@ -78,10 +78,25 @@ class TestIntake(AppTestCase):
 
 
 class TestReports(AppTestCase):
+    def test_boxes_start_empty_and_nothing_is_built_until_all_three_are_chosen(self):
+        self.open("pages/2_Reports.py")
+        self.assertEqual([box.value for box in self.at.selectbox], [None, None, None])
+        self.assertEqual(len(self.at.dataframe), 0)
+        self.assertIn("Choose an organisation", self.at.main.caption[-1].value)
+        self.at.selectbox[0].select("Org A").run()  # one of three is not enough
+        self.assertEqual(len(self.at.dataframe), 0)
+
+    def test_latest_quarter_is_listed_first_and_all_periods_last(self):
+        self.open("pages/2_Reports.py")
+        options = self.at.selectbox[2].options
+        self.assertEqual(options[-1], "All periods")
+        self.assertEqual(options[:-1], sorted(options[:-1], reverse=True))
+
     def test_every_org_and_template_renders(self):
         self.open("pages/2_Reports.py")
         orgs = self.at.selectbox[0].options
         templates = self.at.selectbox[1].options
+        self.at.selectbox[2].select(self.at.selectbox[2].options[0])
         for org in orgs:
             for template in templates:
                 with self.subTest(org=org, template=template):
@@ -89,6 +104,26 @@ class TestReports(AppTestCase):
                     self.at.selectbox[1].select(template)
                     self.at.run()
                     self.assertFalse(self.at.exception, self.at.exception)
+                    self.assertGreater(len(self.at.dataframe), 0)
+                    self.assertIn(f"captured by **{org}**", self.at.main.caption[0].value)
+
+    def test_no_developer_text_on_the_page(self):
+        self.open("pages/2_Reports.py")
+        page_text = " ".join(m.value for m in self.at.markdown)
+        self.assertNotIn("report_templates.toml", page_text)
+        self.assertNotIn("(demo)", " ".join(self.at.selectbox[0].options))
+
+
+class TestStorage(AppTestCase):
+    def test_database_is_rebuilt_when_the_org_list_changes(self):
+        from core.reports import load_intake_config
+        cfg = load_intake_config()
+        old = dict(cfg, orgs=["Old org"])
+        storage.reset_db()
+        storage.init_db(old, "k")
+        self.assertEqual(set(storage.load_records()["org"]), {"Old org"})
+        storage.init_db(cfg, "k")  # new org names in the config -> fresh mock data
+        self.assertEqual(set(storage.load_records()["org"]), set(cfg["orgs"]))
 
 
 class TestDemoTools(AppTestCase):

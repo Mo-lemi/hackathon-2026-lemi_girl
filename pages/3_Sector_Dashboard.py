@@ -2,7 +2,7 @@
 import pandas as pd
 import streamlit as st
 
-from core.reports import build_report
+from core.reports import build_report, overall_row
 from core.ui import period_filter, setup
 
 ctx = setup("Sector Dashboard")
@@ -23,8 +23,8 @@ shares = [r for r in results if r["type"] == "share"]
 # Headline quality indicators.
 cols = st.columns(max(len(percents), 1))
 for col, r in zip(cols, percents):
-    col.metric(r["label"], r["display"].loc["Total", "%"] or "n/a",
-               help=f"Out of {r['display'].loc['Total', 'Out of']} clients")
+    col.metric(r["label"], overall_row(r)["%"] or "n/a",
+               help=f"Out of {overall_row(r)['Out of']} clients")
 
 # How cases break down (each bar is a % of the total).
 chart_cols = st.columns(2)
@@ -43,7 +43,7 @@ trend = {}  # {indicator label: {quarter: %}}
 for quarter, q_data in ctx["records"].groupby("quarter"):
     for r in build_report(q_data, percent_only, fields):
         # Read the already-suppressed Total; "hidden" becomes a gap in the line.
-        shown = r["display"].loc["Total", "%"]
+        shown = overall_row(r)["%"]
         trend.setdefault(r["label"], {})[quarter] = (
             float(shown.rstrip("%")) if shown.endswith("%") else None)
 st.line_chart(pd.DataFrame(trend).sort_index(), y_label="%")
