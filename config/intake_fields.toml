@@ -1,0 +1,84 @@
+# Intake form fields.
+# The Intake page, the database table and the mock data are all built from this file,
+# so fields can be changed here without touching the code.
+#
+# Field types:
+#   select      -> pick one option
+#   multiselect -> pick several; stored as "A;B;C"
+#   number      -> whole number, 0 or more
+#
+# SAFETY RULE: never add free-text or identifying fields (name, ID number, phone, address,
+# exact date of birth). Use bands and categories only.
+#
+# If you change field names here, the local demo database is rebuilt with fresh mock data.
+
+# Organisations (fictional, for the demo).
+orgs = ["Org A (demo)", "Org B (demo)", "Org C (demo)", "Org D (demo)"]
+
+# DSD financial year starts in April: Q1 = Apr-Jun, Q2 = Jul-Sep, Q3 = Oct-Dec, Q4 = Jan-Mar.
+financial_year_start_month = 4
+
+[[fields]]
+name = "age_band"
+label = "Age group"
+type = "select"
+options = ["0-17", "18-24", "25-34", "35-49", "50+", "Unknown"]
+
+[[fields]]
+name = "sex"
+label = "Sex"
+type = "select"
+options = ["Female", "Male", "Other / prefer not to say"]
+
+[[fields]]
+name = "disability"
+label = "Has a disability"
+type = "select"
+options = ["Yes", "No", "Unknown"]
+
+[[fields]]
+name = "area"
+label = "Area (township / suburb)"
+type = "select"
+options = ["Dube", "Orlando East", "Orlando West", "Meadowlands", "Diepkloof", "Pimville",
+           "Jabavu", "Zola", "Naledi", "Protea Glen"]
+
+[[fields]]
+name = "violence_type"
+label = "Main type of violence"
+type = "select"
+options = ["Physical", "Sexual", "Emotional / psychological", "Economic", "Other"]
+
+[[fields]]
+name = "services"
+label = "Services given"
+type = "multiselect"
+options = ["Counselling", "Shelter", "Court support", "Legal advice", "Medical support",
+           "Economic empowerment"]
+
+[[fields]]
+name = "referred_to"
+label = "Referred to"
+type = "select"
+options = ["None", "SAPS", "Clinic / hospital", "Thuthuzela Care Centre", "Court", "Other NGO"]
+
+[[fields]]
+name = "safety_plan"
+label = "Safety plan in place"
+type = "select"
+options = ["Yes", "No"]
+
+[[fields]]
+name = "hours_to_first_service"
+label = "Hours from first contact to first service"
+type = "number"
+
+[[fields]]
+name = "shelter_nights"
+label = "Shelter bed-nights this period (0 if none)"
+type = "number"
+
+[[fields]]
+name = "children_accompanying"
+label = "Children accompanying into shelter (0 if none)"
+type = "number"

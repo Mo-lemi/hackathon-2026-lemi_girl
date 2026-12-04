@@ -1,0 +1,148 @@
+# Report templates. Each template is a list of indicators built from the intake data.
+# To add the real DSD template: copy a [templates.x] block, rename it, and edit the indicators.
+# No code changes needed.
+#
+# Indicator keys:
+#   id, label        -> required
+#   type             -> count | sum | percent | share
+#       count   = number of records
+#       sum     = total of a number field (set `field`)
+#       percent = % of records (matching `where`) that also match `numerator_where`
+#       share   = how records split across the `by` categories, as % of the total
+#   where            -> optional filter: list of [field, operator, value]
+#                       operators: ==  !=  <=  >=  <  >  contains (for multiselect)  in (value is a list)
+#   by               -> optional: break down by this field (rows)
+#   split            -> optional: second breakdown (columns). Use sparingly: combining breakdowns
+#                       can identify people in small groups.
+#   note             -> optional text shown under the indicator
+#
+# Every table goes through small-number suppression (counts of 1-4 shown as "<5").
+
+# ---------------------------------------------------------------------------------------------
+[templates.dsd_quarterly]
+name = "DSD quarterly progress report (DRAFT placeholder)"
+audience = "Department of Social Development"
+description = "Placeholder fields based on typical Victim Empowerment Programme reporting. Replace with the real DSD template."
+
+[[templates.dsd_quarterly.indicators]]
+id = "new_clients"
+label = "New clients who received services, by age group and sex"
+type = "count"
+by = "age_band"
+split = "sex"
+
+[[templates.dsd_quarterly.indicators]]
+id = "clients_with_disability"
+label = "New clients with a disability"
+type = "count"
+where = [["disability", "==", "Yes"]]
+
+[[templates.dsd_quarterly.indicators]]
+id = "violence_type"
+label = "New clients by main type of violence"
+type = "count"
+by = "violence_type"
+
+[[templates.dsd_quarterly.indicators]]
+id = "psychosocial_support"
+label = "Clients who received counselling / psychosocial support, by sex"
+type = "count"
+where = [["services", "contains", "Counselling"]]
+by = "sex"
+
+[[templates.dsd_quarterly.indicators]]
+id = "shelter_admissions"
+label = "Clients admitted to shelter"
+type = "count"
+where = [["services", "contains", "Shelter"]]
+
+[[templates.dsd_quarterly.indicators]]
+id = "shelter_bed_nights"
+label = "Shelter bed-nights"
+type = "sum"
+field = "shelter_nights"
+where = [["services", "contains", "Shelter"]]
+
+[[templates.dsd_quarterly.indicators]]
+id = "children_accompanying"
+label = "Children accompanying clients into shelter"
+type = "sum"
+field = "children_accompanying"
+where = [["services", "contains", "Shelter"]]
+
+[[templates.dsd_quarterly.indicators]]
+id = "referrals_made"
+label = "Referrals made, by receiving service"
+type = "count"
+where = [["referred_to", "!=", "None"]]
+by = "referred_to"
+
+# ---------------------------------------------------------------------------------------------
+[templates.donor_results]
+name = "Donor results report (DRAFT placeholder)"
+audience = "Donors / funders"
+description = "Quality indicators as percentages with clear denominators (survivor-centred reporting)."
+
+[[templates.donor_results.indicators]]
+id = "service_within_48h"
+label = "% of clients who got a first service within 48 hours of first contact"
+type = "percent"
+numerator_where = [["hours_to_first_service", "<=", 48]]
+
+[[templates.donor_results.indicators]]
+id = "safety_plan_by_disability"
+label = "% of clients with a safety plan, by disability"
+type = "percent"
+numerator_where = [["safety_plan", "==", "Yes"]]
+by = "disability"
+note = "Compare clients with and without a disability to spot gaps in access."
+
+[[templates.donor_results.indicators]]
+id = "services_delivered"
+label = "Services delivered (one client can get several)"
+type = "count"
+by = "services"
+
+# ---------------------------------------------------------------------------------------------
+# Used by the Sector Dashboard: percentages only, all organisations combined.
+[templates.sector_overview]
+name = "Sector overview"
+audience = "Sector / public advocacy"
+description = "Anonymised trends across all organisations. Percentages only."
+
+[[templates.sector_overview.indicators]]
+id = "share_violence_type"
+label = "Main type of violence"
+type = "share"
+by = "violence_type"
+
+[[templates.sector_overview.indicators]]
+id = "share_age_band"
+label = "Age group"
+type = "share"
+by = "age_band"
+
+[[templates.sector_overview.indicators]]
+id = "share_services"
+label = "Services delivered"
+type = "share"
+by = "services"
+
+[[templates.sector_overview.indicators]]
+id = "share_referrals"
+label = "Where clients were referred"
+type = "share"
+by = "referred_to"
+where = [["referred_to", "!=", "None"]]
+
+[[templates.sector_overview.indicators]]
+id = "sector_48h"
+label = "% of clients who got a first service within 48 hours"
+type = "percent"
+numerator_where = [["hours_to_first_service", "<=", 48]]
+
+[[templates.sector_overview.indicators]]
+id = "sector_safety_plan"
+label = "% of clients with a safety plan"
+type = "percent"
+numerator_where = [["safety_plan", "==", "Yes"]]
