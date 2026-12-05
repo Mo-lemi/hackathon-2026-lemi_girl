@@ -64,7 +64,15 @@ if submitted:
         org = ctx["org"]  # always the signed-in organisation
         cfn = make_cfn(org, register_number, ctx["key"])
         record = {"cfn": cfn, "org": org, "intake_date": intake_date.isoformat(), **values}
-        storage.add_record(cfg, record)
-        st.session_state["saved_cfn"] = cfn
-        st.session_state["intake_form_number"] += 1  # a new form key = a fresh, empty form
-        st.rerun()
+        try:
+            storage.add_record(cfg, record)
+        except Exception:
+            # e.g. the database is locked or full. No technical details on screen (they could
+            # show data); the form keeps the answers, so nothing has to be picked again.
+            st.error("The case could not be saved. Nothing was saved, and your answers are "
+                     "still in the form: please press Save case again. If it keeps failing, "
+                     "write the case on paper and capture it later.")
+        else:
+            st.session_state["saved_cfn"] = cfn
+            st.session_state["intake_form_number"] += 1  # a new form key = a fresh, empty form
+            st.rerun()

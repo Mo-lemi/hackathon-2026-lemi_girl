@@ -246,6 +246,19 @@ class TestIntake(AppTestCase):
         self.assertEqual(box.options, ["Same day", "1-2 days", "3-7 days", "More than a week"])
         self.assertNotIn("Hours", " ".join(n.label for n in self.at.number_input))
 
+    def test_a_failed_save_shows_a_friendly_error_and_keeps_the_answers(self):
+        from unittest import mock
+        self.open("views/1_Intake.py")
+        fill_intake(self.at)
+        with mock.patch.object(storage, "add_record", side_effect=OSError("disk full")):
+            self.at.button[0].click().run()
+        self.assertFalse(self.at.exception, self.at.exception)  # no raw Python error
+        self.assertEqual(len(self.at.error), 1)
+        self.assertIn("could not be saved", self.at.error[0].value)
+        self.assertNotIn("disk full", self.at.error[0].value)  # no technical details shown
+        self.assertIsNotNone(self.at.main.selectbox[0].value)  # answers kept
+        self.assertEqual(len(self.at.success), 0)
+
     def test_forms_of_abuse_takes_several_and_must_have_one(self):
         self.open("views/1_Intake.py")
         before = len(storage.load_records())
