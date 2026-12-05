@@ -10,14 +10,14 @@ template = ctx["templates"]["sector_overview"]
 fields = ctx["fields"]
 
 st.title("Sector Dashboard")
-st.write("Anonymised trends across all participating organisations, for funding advocacy. "
+st.write("Anonymised sector-wide trends, for funding advocacy. "
          "Percentages only. Any group smaller than 5 is hidden.")
 
 data, period = period_filter(ctx["records"], placeholder="Choose a period")
 if period is None:
     st.caption("Choose a period to see the dashboard.")
     st.stop()
-st.caption(f"{data['org'].nunique()} organisations · {period}")
+st.caption(f"Sector-wide insights · {period}")
 
 results = build_report(data, template, fields)
 percents = [r for r in results if r["type"] == "percent"]

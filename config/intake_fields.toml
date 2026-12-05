@@ -10,11 +10,15 @@
 # SAFETY RULE: never add free-text or identifying fields (name, ID number, phone, address,
 # exact date of birth). Use bands and categories only.
 #
-# If you change field names or organisations here, the local demo database is rebuilt with
-# fresh mock data.
+# If you change field names or the network organisations here, the local demo database is
+# rebuilt with fresh mock data.
 
-# Organisations (fictional, for the demo).
-orgs = ["Org A", "Org B", "Org C", "Org D"]
+# Sample organisations (fictional). Their mock records feed the Sector Dashboard, and you can
+# sign in as any of them with `demo_password` to show an organisation that already has history.
+# Their names are never listed on the sign-in page. New organisations register themselves.
+network_orgs = ["Org A", "Org B", "Org C", "Org D"]
+# Only for these made-up sample organisations with made-up data. Never reuse it for a real one.
+demo_password = "demo"
 
 # DSD financial year starts in April: Q1 = Apr-Jun, Q2 = Jul-Sep, Q3 = Oct-Dec, Q4 = Jan-Mar.
 financial_year_start_month = 4

@@ -19,7 +19,7 @@ st.markdown(f"**{TAGLINE}** Capture a case once; DSD and donor reports build the
 cards = [
     ("views/1_Intake.py", ":material/edit_note:", "Intake", "Record a case. The client gets an anonymised file number."),
     ("views/2_Reports.py", ":material/description:", "Reports", "A DSD or donor report in one click, ready to download."),
-    ("views/3_Sector_Dashboard.py", ":material/insights:", "Sector Dashboard", "Trends across all organisations, percentages only."),
+    ("views/3_Sector_Dashboard.py", ":material/insights:", "Sector Dashboard", "Sector-wide trends, percentages only."),
 ]
 for col, (page, icon, title, text) in zip(st.columns(3), cards):
     with col.container(border=True):
@@ -30,7 +30,12 @@ for col, (page, icon, title, text) in zip(st.columns(3), cards):
 c1, c2, c3 = st.columns(3)
 c1.metric("Your records", f"{len(records):,}")
 c2.metric("Quarters", records["quarter"].nunique())
-c3.metric("Organisations in the network", all_records["org"].nunique())
+c3.metric("Latest case", records["intake_date"].max() if len(records) else "None yet")
+
+if records.empty:
+    st.info("No cases yet. Record your first case on **Intake**, or use **Demo tools → "
+            "Load sample history** in the sidebar to see what reports look like.",
+            icon=":material/lightbulb:")
 
 st.caption(f"🛡️ No names or IDs · Keyed-hash file numbers · Counts under {THRESHOLD} hidden")
 

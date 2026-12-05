@@ -10,12 +10,12 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-from core import storage
+from core import auth, storage
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = ["views/1_Intake.py", "views/2_Reports.py", "views/3_Sector_Dashboard.py"]
-PASSWORDS = {"Org A": "pw-a", "Org B": "pw-b", "Org C": "pw-c", "Org D": "pw-d"}
-SECRETS = {"CFN_SECRET_KEY": "test-key", "org_passwords": PASSWORDS}
+SECRETS = {"CFN_SECRET_KEY": "test-key"}
+PASSWORD = "password1"
 
 
 def fill_intake(at, register="MY-REGISTER-777"):
@@ -26,58 +26,69 @@ def fill_intake(at, register="MY-REGISTER-777"):
 
 
 class AppTestCase(unittest.TestCase):
-    sign_in_as = "Org A"  # None = stay signed out
-    secrets = SECRETS
+    register_as = "Lerato NGO"  # None = stay on the sign-in page
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.real_db = storage.DB_PATH
         storage.DB_PATH = Path(self.tmp.name) / "test.db"
         self.at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
-        self.at.secrets.update(self.secrets)
+        self.at.secrets.update(SECRETS)
         self.at.run()
         self.assertFalse(self.at.exception, self.at.exception)
-        if self.sign_in_as:
-            self.sign_in(self.sign_in_as)
+        if self.register_as:
+            self.register(self.register_as)
 
     def tearDown(self):
         storage.DB_PATH = self.real_db
         self.tmp.cleanup()
 
-    def sign_in(self, org, password=None):
-        self.at.selectbox[0].select(org)
-        self.at.text_input[0].input(password if password is not None else PASSWORDS[org])
+    # Sign-in page inputs: 0 name, 1 password (Sign in tab); 2 name, 3 password, 4 again (Register).
+    def register(self, name, password=PASSWORD, confirm=None):
+        self.at.text_input[2].input(name)
+        self.at.text_input[3].input(password)
+        self.at.text_input[4].input(confirm if confirm is not None else password)
+        self.at.button[1].click().run()
+        self.assertFalse(self.at.exception, self.at.exception)
+
+    def sign_in(self, name, password=PASSWORD):
+        self.at.text_input[0].input(name)
+        self.at.text_input[1].input(password)
         self.at.button[0].click().run()
         self.assertFalse(self.at.exception, self.at.exception)
 
     def sign_out(self):
         self.at.sidebar.button[0].click().run()  # "Sign out" is the first sidebar button
 
+    def on_sign_in_page(self):
+        return [t.label for t in self.at.tabs] == ["Sign in", "Register a new organisation"]
+
     def open(self, page):
         self.at.switch_page(page).run()
         self.assertFalse(self.at.exception, (page, self.at.exception))
 
+    def sidebar_button(self, label):
+        return next(b for b in self.at.sidebar.button if b.label == label)
 
-class TestSignIn(AppTestCase):
-    sign_in_as = None
+    def load_sample(self):
+        self.sidebar_button("Load sample history").click().run()
+        self.assertFalse(self.at.exception, self.at.exception)
+
+
+class TestSignInPage(AppTestCase):
+    register_as = None
 
     def test_app_opens_on_sign_in_with_no_menu(self):
-        self.assertEqual(self.at.main.subheader[0].value, "Sign in")
+        self.assertTrue(self.on_sign_in_page())
         self.assertEqual(len(self.at.sidebar.expander), 0)
 
-    def test_wrong_password_is_refused(self):
-        self.sign_in("Org A", "wrong")
-        self.assertEqual(len(self.at.error), 1)
-        self.assertEqual(self.at.main.subheader[0].value, "Sign in")
-
-    def test_another_orgs_password_is_refused(self):
-        self.sign_in("Org A", PASSWORDS["Org B"])
-        self.assertEqual(len(self.at.error), 1)
-
-    def test_right_password_opens_home_for_that_org(self):
-        self.sign_in("Org B")
-        self.assertEqual(self.at.title[0].value, "Khepcha")
-        self.assertIn("Org B", self.at.sidebar.caption[0].value)
+    def test_page_lists_no_organisations_and_no_demo_password(self):
+        storage.add_org("Secret Shelter", *auth.hash_password(PASSWORD))
+        self.at.run()
+        self.assertEqual(len(self.at.selectbox), 0)  # names are typed, never listed
+        page_text = " ".join(e.value for e in list(self.at.main.markdown) + list(self.at.main.caption))
+        self.assertNotIn("Secret Shelter", page_text)
+        self.assertNotIn("demo", page_text.lower())
 
     def test_other_pages_cannot_be_opened_before_sign_in(self):
         for page in PAGES:
@@ -85,25 +96,45 @@ class TestSignIn(AppTestCase):
                 with self.assertRaises(Exception):  # the page isn't registered, so it can't run
                     self.at.switch_page(page).run()
 
-    def test_no_demo_password_hint_when_passwords_are_set(self):
-        self.assertFalse(any("Demo:" in c.value for c in self.at.main.caption))
-
-
-class TestDemoPassword(AppTestCase):
-    sign_in_as = None
-    secrets = {"CFN_SECRET_KEY": "test-key"}  # no [org_passwords] block
-
-    def test_demo_password_works_and_is_announced(self):
-        self.assertTrue(any('"demo"' in c.value for c in self.at.main.caption))
-        self.sign_in("Org C", "demo")
+    def test_register_signs_you_in(self):
+        self.register("Lerato NGO")
         self.assertEqual(self.at.title[0].value, "Khepcha")
+        self.assertIn("Lerato NGO", self.at.sidebar.caption[0].value)
+
+    def test_registration_errors_are_shown(self):
+        self.register("Lerato NGO", "short")
+        self.assertIn("at least", self.at.error[0].value)
+        self.register("Lerato NGO", PASSWORD, "different1")
+        self.assertIn("don't match", self.at.error[0].value)
+        self.assertTrue(self.on_sign_in_page())
+
+    def test_wrong_password_is_refused(self):
+        storage.add_org("Lerato NGO", *auth.hash_password(PASSWORD))
+        self.sign_in("Lerato NGO", "wrong-password")
+        self.assertEqual(len(self.at.error), 1)
+        self.assertTrue(self.on_sign_in_page())
+
+    def test_sample_orgs_sign_in_with_the_demo_password_only(self):
+        self.sign_in("Org A", PASSWORD)
+        self.assertEqual(len(self.at.error), 1)
+        self.sign_in("org a", "demo")
+        self.assertIn("Org A", self.at.sidebar.caption[0].value)
+        mine = (storage.load_records()["org"] == "Org A").sum()
+        self.assertEqual(self.at.metric[0].value, f"{mine:,}")  # it already has history
+        self.assertNotIn("Load sample history", [b.label for b in self.at.sidebar.button])
+
+    def test_sample_org_names_cannot_be_registered(self):
+        self.register("ORG B")
+        self.assertIn("already registered", self.at.error[0].value)
 
 
 class TestSignOut(AppTestCase):
-    def test_sign_out_returns_to_sign_in(self):
+    def test_sign_out_then_back_in(self):
         self.sign_out()
-        self.assertEqual(self.at.main.subheader[0].value, "Sign in")
+        self.assertTrue(self.on_sign_in_page())
         self.assertEqual(len(self.at.sidebar.expander), 0)
+        self.sign_in("lerato ngo")  # any letter case
+        self.assertIn("Lerato NGO", self.at.sidebar.caption[0].value)
 
 
 class TestNavigation(AppTestCase):
@@ -125,9 +156,21 @@ class TestNavigation(AppTestCase):
                 self.open(page)
                 self.assertEqual(len(self.at.warning), 0)
 
-    def test_home_counts_only_the_signed_in_orgs_records(self):
-        mine = (storage.load_records()["org"] == "Org A").sum()
-        self.assertEqual(self.at.metric[0].value, f"{mine:,}")
+    def test_new_org_starts_empty_with_a_hint(self):
+        self.assertEqual(self.at.metric[0].value, "0")
+        self.assertIn("Load sample history", self.at.info[0].value)
+
+    def test_load_sample_history_once(self):
+        self.load_sample()
+        self.assertEqual(self.at.metric[0].value, "150")  # Home shows it straight away
+        labels = [b.label for b in self.at.sidebar.button]
+        self.assertNotIn("Load sample history", labels)  # can't load twice
+
+    def test_reset_wipes_registered_orgs_and_signs_out(self):
+        self.sidebar_button("Reset demo data").click().run()
+        self.assertFalse(self.at.exception, self.at.exception)
+        self.assertTrue(self.on_sign_in_page())
+        self.assertIsNone(storage.get_org("Lerato NGO"))
 
 
 class TestIntake(AppTestCase):
@@ -147,7 +190,7 @@ class TestIntake(AppTestCase):
         self.assertIn("CFN-", self.at.success[0].value)
         records = storage.load_records()
         self.assertEqual(len(records), before + 1)
-        self.assertEqual(records.iloc[-1]["org"], "Org A")
+        self.assertEqual(records.iloc[-1]["org"], "Lerato NGO")
         self.assertNotIn("MY-REGISTER-777", records.astype(str).to_string().upper())
 
     def test_form_is_empty_again_after_a_successful_save(self):
@@ -194,20 +237,24 @@ class TestReports(AppTestCase):
         self.assertEqual(options[:-1], sorted(options[:-1], reverse=True))
 
     def test_report_uses_only_the_signed_in_orgs_records(self):
-        for org in PASSWORDS:
+        self.load_sample()
+        self.sign_out()
+        self.register("Second NGO")  # a second org with no records at all
+        for org, expected in [("Second NGO", 0), ("Lerato NGO", 150)]:
             with self.subTest(org):
-                self.sign_out()
-                self.sign_in(org)
+                if org != "Second NGO":
+                    self.sign_out()
+                    self.sign_in(org)
                 self.open("views/2_Reports.py")
                 self.at.selectbox[0].select(self.at.selectbox[0].options[0])
                 self.at.selectbox[1].select("All periods").run()
                 self.assertFalse(self.at.exception, self.at.exception)
-                mine = (storage.load_records()["org"] == org).sum()
                 line = self.at.main.caption[0].value
                 self.assertIn(f"captured by **{org}**", line)
-                self.assertIn(f"Built from **{mine:,}** intake records", line)
+                self.assertIn(f"Built from **{expected:,}** intake records", line)
 
     def test_every_template_renders(self):
+        self.load_sample()
         self.open("views/2_Reports.py")
         self.at.selectbox[1].select(self.at.selectbox[1].options[0])
         for template in self.at.selectbox[0].options:
@@ -231,6 +278,8 @@ class TestSectorDashboard(AppTestCase):
         self.at.selectbox[0].select("All periods").run()
         self.assertFalse(self.at.exception, self.at.exception)
         self.assertGreater(len(self.at.metric), 0)
+        self.assertIn("Sector-wide insights", self.at.main.caption[0].value)
+        self.assertNotIn("organisations", self.at.main.caption[0].value)
 
 
 class TestStorage(AppTestCase):
@@ -238,22 +287,21 @@ class TestStorage(AppTestCase):
         from core.reports import load_intake_config
         cfg = load_intake_config()
         storage.reset_db()
-        storage.init_db(dict(cfg, orgs=["Old org"]), "k")
+        storage.init_db(dict(cfg, network_orgs=["Old org"]), "k")
         self.assertEqual(set(storage.load_records()["org"]), {"Old org"})
         storage.init_db(cfg, "k")  # new org names in the config -> fresh mock data
-        self.assertEqual(set(storage.load_records()["org"]), set(cfg["orgs"]))
+        self.assertEqual(set(storage.load_records()["org"]), set(cfg["network_orgs"]))
 
 
 class TestDemoTools(AppTestCase):
-    def test_reset_brings_back_the_mock_data(self):
+    def test_reset_removes_typed_cases(self):
         self.open("views/1_Intake.py")
         fill_intake(self.at, "REG-TEMP")
         self.at.button[0].click().run()
-        added = len(storage.load_records())
-        reset = next(b for b in self.at.sidebar.button if b.label == "Reset demo data")
-        reset.click().run()
+        self.assertIn("Lerato NGO", set(storage.load_records()["org"]))
+        self.sidebar_button("Reset demo data").click().run()
         self.assertFalse(self.at.exception, self.at.exception)
-        self.assertEqual(len(storage.load_records()), added - 1)
+        self.assertNotIn("Lerato NGO", set(storage.load_records()["org"]))
 
 
 if __name__ == "__main__":

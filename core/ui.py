@@ -17,6 +17,7 @@ def setup(page_title, home_link=True):
     cfg = load_intake_config()
     key, is_demo_key = get_secret_key()
     storage.init_db(cfg, key)  # cheap: only fills mock data when the table is empty
+    auth.ensure_sample_orgs(cfg)  # Org A-D can sign in with the demo password
     records = add_periods(storage.load_records(), cfg.get("financial_year_start_month", 4))
 
     # Every page except Home gets a link back to Home at the top.

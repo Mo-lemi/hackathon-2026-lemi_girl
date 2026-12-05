@@ -40,6 +40,16 @@ def _connect():
         conn.close()
 
 
+ORGS_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS orgs (
+    name TEXT PRIMARY KEY COLLATE NOCASE,   -- NOCASE: "lerato ngo" = "Lerato NGO"
+    salt TEXT NOT NULL,
+    password_hash TEXT NOT NULL,            -- never the password itself (see core/auth.py)
+    sample_loaded INTEGER NOT NULL DEFAULT 0,
+    created TEXT NOT NULL
+)"""
+
+
 def init_db(intake_cfg, key, mock_rows=400):
     """Create the table if needed and fill it with mock data if it is empty.
 
@@ -49,11 +59,14 @@ def init_db(intake_cfg, key, mock_rows=400):
     """
     columns = expected_columns(intake_cfg)
     with _connect() as conn:
+        conn.execute(ORGS_TABLE_SQL)
         existing = [row[1] for row in conn.execute("PRAGMA table_info(records)")]
         rebuild = existing and existing[1:] != list(columns)  # existing[0] is the id column
         if existing and not rebuild:
+            # Records from an org that is neither a network org nor registered = old config.
             stored_orgs = {row[0] for row in conn.execute("SELECT DISTINCT org FROM records")}
-            rebuild = bool(stored_orgs - set(intake_cfg["orgs"]))
+            registered = {row[0] for row in conn.execute("SELECT name FROM orgs")}
+            rebuild = bool(stored_orgs - set(intake_cfg["network_orgs"]) - registered)
         if rebuild:
             conn.execute("DROP TABLE records")
         column_sql = ", ".join(f"{name} {sql_type}" for name, sql_type in columns.items())
@@ -83,5 +96,44 @@ def add_record(intake_cfg, record):
 
 
 def reset_db():
-    """Delete the database file; the next init_db() refills it with mock data."""
+    """Delete the database file (records AND registered organisations); the next init_db()
+    refills it with the network mock data."""
     DB_PATH.unlink(missing_ok=True)
+
+
+# ---------- registered organisations ----------
+def add_org(name, salt, password_hash, sample_loaded=False):
+    """Register an organisation. Returns False if the name is already taken (any letter case)."""
+    try:
+        with _connect() as conn:
+            conn.execute(ORGS_TABLE_SQL)
+            conn.execute("INSERT INTO orgs (name, salt, password_hash, sample_loaded, created) "
+                         "VALUES (?, ?, ?, ?, datetime('now'))",
+                         (name, salt, password_hash, int(sample_loaded)))
+        return True
+    except sqlite3.IntegrityError:
+        return False
+
+
+def get_org(name):
+    """The registered organisation called `name` (any letter case) as a dict, or None."""
+    with _connect() as conn:
+        conn.execute(ORGS_TABLE_SQL)
+        row = conn.execute("SELECT name, salt, password_hash, sample_loaded FROM orgs "
+                           "WHERE name = ?", (name,)).fetchone()
+    if row is None:
+        return None
+    return {"name": row[0], "salt": row[1], "password_hash": row[2], "sample_loaded": bool(row[3])}
+
+
+def add_sample_history(intake_cfg, key, org, n=150):
+    """Give one organisation n made-up past cases, once. Returns False if already loaded."""
+    info = get_org(org)
+    if info is None or info["sample_loaded"]:
+        return False
+    # Seeded with the org name: the same organisation always gets the same sample.
+    sample = generate_records(intake_cfg, key, n=n, seed=org, orgs=[org])
+    with _connect() as conn:
+        sample.to_sql("records", conn, if_exists="append", index=False)
+        conn.execute("UPDATE orgs SET sample_loaded = 1 WHERE name = ?", (org,))
+    return True

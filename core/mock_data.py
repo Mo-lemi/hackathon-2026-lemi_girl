@@ -59,10 +59,11 @@ def _number(rng, name, record):
 
 
 def generate_records(intake_cfg, key, n=400, seed=42,
-                     start=date(2026, 1, 1), end=date(2026, 11, 30)):
-    """Return a DataFrame of n fake intake records."""
+                     start=date(2026, 1, 1), end=date(2026, 11, 30), orgs=None):
+    """Return a DataFrame of n fake intake records, spread over `orgs`
+    (default: the background network organisations from the config)."""
     rng = random.Random(seed)
-    orgs = intake_cfg["orgs"]
+    orgs = orgs or intake_cfg["network_orgs"]
     shares = (ORG_SHARES + [0.2] * len(orgs))[: len(orgs)]
     days = (end - start).days
 

@@ -88,7 +88,7 @@ class TestSectionsAndHeadlines(ReportCase):
                                  "Admitted to shelter", "Referrals made"])
 
     def test_headline_values_are_suppressed_for_every_org_and_quarter(self):
-        for org in self.cfg["orgs"]:
+        for org in self.cfg["network_orgs"]:
             org_records = self.records[self.records["org"] == org]
             for q, data in org_records.groupby("quarter"):
                 for template_id in ("dsd_quarterly", "donor_results"):

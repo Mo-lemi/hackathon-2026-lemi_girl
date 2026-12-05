@@ -62,7 +62,7 @@ class TestNoSmallNumbersLeak(unittest.TestCase):
         records = add_periods(generate_records(cfg, "test-key"), cfg["financial_year_start_month"])
         # Every slice a user can pick on the Reports page, plus the whole database.
         cls.slices = [("all", records)]
-        for org in cfg["orgs"]:
+        for org in cfg["network_orgs"]:
             org_records = records[records["org"] == org]
             cls.slices.append((org, org_records))
             for q in org_records["quarter"].unique():

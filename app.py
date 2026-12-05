@@ -11,7 +11,8 @@ Anything put in st.sidebar here shows on EVERY page, under the page links.
 import streamlit as st
 
 from core import auth, storage
-from core.anonymise import THRESHOLD
+from core.anonymise import THRESHOLD, get_secret_key
+from core.reports import load_intake_config
 
 if auth.signed_in_org() is None:
     sign_in = st.Page("views/0_Sign_in.py", title="Sign in", icon=":material/login:")
@@ -48,9 +49,20 @@ with st.sidebar:
 """
         )
     with st.expander("Demo tools"):
-        st.caption("Delete all records and reload the original mock data.")
+        org_info = storage.get_org(auth.signed_in_org()) or {}
+        if org_info.get("sample_loaded"):
+            st.caption("Sample history is loaded for your organisation.")
+        else:
+            st.caption("Add 150 made-up past cases to your organisation, so reports have "
+                       "something to show.")
+            if st.button("Load sample history"):
+                storage.add_sample_history(load_intake_config(), get_secret_key()[0],
+                                           auth.signed_in_org())
+                st.rerun()  # redraw, so the page shows the new records and this button goes
+        st.caption("Delete everything, including registered organisations, and start again.")
         if st.button("Reset demo data"):
             storage.reset_db()
+            auth.sign_out()
             st.rerun()
 
 page.run()
