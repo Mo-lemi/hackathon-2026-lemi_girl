@@ -8,7 +8,7 @@ from core.mock_data import generate_records
 from core.reports import (COUNT_COL, OVERALL, add_periods, build_report, describe, field_lookup,
                           headline_value, load_intake_config, load_templates)
 
-SAFE_HEADLINE = {"<5", "hidden", "", "n/a"}  # or a number of 5+, or a %
+SAFE_HEADLINE = {"<5", "hidden", "too few", "", "n/a"}  # or a number of 5+, a %, or a range
 
 
 class ReportCase(unittest.TestCase):
@@ -44,7 +44,7 @@ class TestHeaders(ReportCase):
                     self.assertEqual(list(r["display"].index), [OVERALL])
 
     def test_breakdowns_keep_their_total_row(self):
-        r = self.build("dsd_quarterly")["violence_type"]
+        r = self.build("dsd_quarterly")["referrals_made"]
         self.assertEqual(r["display"].index[-1], "Total")
 
 
@@ -97,7 +97,7 @@ class TestSectionsAndHeadlines(ReportCase):
                             continue
                         value = headline_value(r)
                         with self.subTest(f"{org} {q} {r['id']} = {value}"):
-                            if value in SAFE_HEADLINE or value.endswith("%"):
+                            if value in SAFE_HEADLINE or value.endswith(("%", "% or more", "% or less")):
                                 continue
                             number = int(value.replace(",", ""))
                             self.assertTrue(number == 0 or number >= 5)  # 0 is safe; 1-4 is not

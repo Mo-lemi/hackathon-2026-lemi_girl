@@ -1,5 +1,5 @@
 """Intake: capture one case at the point of service. Fields come from config/intake_fields.toml."""
-from datetime import date
+from datetime import date, timedelta
 
 import streamlit as st
 
@@ -22,14 +22,18 @@ if saved_cfn:
                "always gives the same CFN, so it can be looked up again.")
 
 form_number = st.session_state.setdefault("intake_form_number", 0)
-with st.form(f"intake_{form_number}"):
+# enter_to_submit=False: pressing Enter in a box must NOT save a half-filled form. Tab moves on.
+with st.form(f"intake_{form_number}", enter_to_submit=False):
     register_number = st.text_input(
         "Client's file number (from your register)",
         placeholder="e.g. 2026-0142",
         help="The number your organisation already gives this client in its paper register or "
              "client file. It is turned into an anonymised Client File Number and is NOT stored.",
     )
-    intake_date = st.date_input("Date of first contact", value=date.today(), max_value=date.today())
+    # At most a year back: an old date by mistake would add an empty quarter to every trend.
+    intake_date = st.date_input("Date of first contact", value=date.today(),
+                                min_value=date.today() - timedelta(days=365),
+                                max_value=date.today())
 
     # Dropdowns start empty, so a rushed save can't record default answers nobody chose.
     values = {}
@@ -49,7 +53,9 @@ with st.form(f"intake_{form_number}"):
 
 if submitted:
     labels = {f["name"]: f["label"] for f in cfg["fields"]}
-    missing = [labels[n] for n, v in values.items() if v is None]
+    required = {f["name"] for f in cfg["fields"] if f.get("required")}
+    # Empty dropdown, or a required tick-box list (e.g. forms of abuse) with nothing ticked.
+    missing = [labels[n] for n, v in values.items() if v is None or (n in required and v == "")]
     if not register_number.strip():
         st.error("Enter the register / file number so a Client File Number can be created.")
     elif missing:

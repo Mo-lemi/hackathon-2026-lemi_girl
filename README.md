@@ -29,16 +29,16 @@ need. Khepcha is an intake-to-reporting pipeline built in Streamlit:
    in by typing them. The sign-in page never lists which organisations use Khepcha, because a
    public list of shelters and NGOs is itself sensitive.
 2. **Intake:** a social worker records a case at the point of service, using dropdowns only (age
-   group, area, type of violence, services given, referral, ...). The client's existing register
-   or file number is turned into an anonymised **Client File Number (CFN)**, and the register
+   group, area, forms of abuse (tick all that apply), services given, referral, ...). The
+   client's existing register or file number is turned into an anonymised **Client File Number (CFN)**, and the register
    number itself is never stored.
 3. **Reports:** pick a report (DSD quarterly or donor results) and a period. The report is built
    from that organisation's own records only, with a line saying exactly what it was built from,
-   and can be downloaded. Report fields come from a config file
+   and can be downloaded as an Excel file laid out like the page. Report fields come from a config file
    (`config/report_templates.toml`), so the real DSD template can be added without code changes.
 4. **Sector Dashboard:** anonymised, sector-wide trends (percentages only) across every
    organisation on the platform, for funding advocacy. Includes a quarterly trend of service
-   quality (clients seen within 48 hours, clients with a safety plan).
+   quality (clients seen within 48 hours / 2 days, clients with a safety plan).
 
 **Survivor-safety rules built in:**
 - **No names, ID numbers, phone numbers or addresses** are captured. Age bands and areas only.
@@ -113,6 +113,7 @@ Every third-party library, framework and API used in this project, with its lice
 |---|---|---|
 | [Streamlit](https://github.com/streamlit/streamlit) | Web app framework | Apache 2.0 |
 | [pandas](https://github.com/pandas-dev/pandas) | Data tables and aggregation | BSD-3-Clause |
+| [openpyxl](https://foss.heptapod.net/openpyxl/openpyxl) (+ its dependency et-xmlfile) | Excel (.xlsx) report download | MIT |
 | Python standard library (`sqlite3`, `hmac`, `hashlib`, `os`, `tomllib`, `random`, `unittest`) | Storage, hashing, passwords, config, mock data, tests | PSF License |
 | [SQLite](https://sqlite.org) (bundled with Python) | Local database | Public domain |
 

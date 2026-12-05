@@ -3,7 +3,8 @@ import streamlit as st
 
 from core import auth, storage
 from core.anonymise import get_secret_key
-from core.reports import add_periods, field_lookup, load_intake_config, load_templates
+from core.reports import (add_periods, field_lookup, filter_period, load_intake_config,
+                          load_templates, period_options)
 
 APP_NAME = "Khepcha"
 TAGLINE = "Khepcha it once."
@@ -30,20 +31,15 @@ def setup(page_title, home_link=True):
             "org": auth.signed_in_org()}
 
 
-def period_filter(records, label="Reporting period", key=None, placeholder=None):
-    """Select box for a DSD quarter (or all). Returns (filtered records, period label).
-
-    With a placeholder the box starts empty (latest quarter listed first, "All periods" last)
-    and returns (None, None) until something is picked.
+def period_filter(records, kinds, fy_start_month=4, label="Reporting period", key=None,
+                  placeholder="Choose a period", disabled=False):
+    """Select box for the periods a report allows (template key `periods`, e.g. quarters only
+    for DSD). Starts empty; returns (filtered records, period label), or (None, None) until
+    something is picked. Order: latest quarter first, then financial years, then "All periods".
     """
-    quarters = sorted(records["quarter"].unique(), reverse=True)
-    if placeholder:
-        choice = st.selectbox(label, quarters + ["All periods"], index=None,
-                              placeholder=placeholder, key=key)
-        if choice is None:
-            return None, None
-    else:
-        choice = st.selectbox(label, ["All periods"] + quarters, key=key)
-    if choice == "All periods":
-        return records, choice
-    return records[records["quarter"] == choice], choice
+    options = period_options(records, kinds, fy_start_month)
+    choice = st.selectbox(label, options, index=None, placeholder=placeholder, key=key,
+                          disabled=disabled)
+    if choice is None:
+        return None, None
+    return filter_period(records, choice), choice

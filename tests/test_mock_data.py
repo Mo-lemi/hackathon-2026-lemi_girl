@@ -10,6 +10,11 @@ def share(series, value):
     return (series == value).mean()
 
 
+def top_form(group):
+    """The form of abuse most clients in this group experienced (a client can have several)."""
+    return group["violence_type"].str.split(";").explode().value_counts().index[0]
+
+
 def service_rate(group, service):
     return group["services"].str.split(";").apply(lambda s: service in s).mean()
 
@@ -36,10 +41,11 @@ class TestProfiles(unittest.TestCase):
     def test_org_a_counselling_centre(self):
         a = self.org["Org A"]
         self.assertGreater(service_rate(a, "Counselling"), 0.9)
-        self.assertEqual(a["violence_type"].value_counts().index[0], "Emotional / psychological")
+        self.assertEqual(top_form(a), "Emotional / psychological")
 
     def test_org_b_shelter_has_most_shelter_nights_and_safety_plans(self):
         b = self.org["Org B"]
+        self.assertEqual(top_form(b), "Physical")
         self.assertGreater(service_rate(b, "Shelter"), 0.6)
         nights = self.records.groupby("org")["shelter_nights"].sum()
         self.assertEqual(nights.idxmax(), "Org B")
@@ -56,13 +62,14 @@ class TestProfiles(unittest.TestCase):
     def test_org_d_youth_project(self):
         d = self.org["Org D"]
         self.assertEqual(d["age_band"].value_counts().index[0], "18-24")
-        self.assertEqual(d["violence_type"].value_counts().index[0], "Sexual")
+        self.assertEqual(top_form(d), "Sexual")
 
 
 class TestTrend(unittest.TestCase):
     def test_seen_within_48_hours_rises_every_quarter(self):
         records = add_periods(generate_records(load_intake_config(), "k"), 4)
-        by_quarter = (records["hours_to_first_service"] <= 48).groupby(records["quarter"]).mean()
+        within_48h = records["wait_for_first_service"].isin(["Same day", "1-2 days"])
+        by_quarter = within_48h.groupby(records["quarter"]).mean()
         values = by_quarter.sort_index().tolist()
         self.assertEqual(values, sorted(values))          # never goes down
         self.assertGreater(values[-1] - values[0], 0.15)  # a clear rise, not noise

@@ -11,7 +11,7 @@ import pandas as pd
 from core.anonymise import THRESHOLD
 from core.mock_data import generate_records
 from core.reports import (add_periods, apply_where, build_report, field_lookup,
-                          load_intake_config, load_templates, quarter_months, report_to_csv)
+                          load_intake_config, load_templates, quarter_months)
 
 SMALL = re.compile(r"^[1-4]$")  # a count of 1-4 written out as text
 
@@ -87,17 +87,33 @@ class TestNoSmallNumbersLeak(unittest.TestCase):
                 values = r["chart"].to_numpy().ravel()
                 self.assertFalse(((values >= 1) & (values < THRESHOLD)).any())
 
-    def test_csv_export_never_shows_1_to_4_for_counts(self):
+    def test_excel_export_holds_exactly_the_suppressed_tables(self):
+        # The file must show what the page shows: nothing more exact, nothing unsuppressed.
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        from core.export import report_to_xlsx
         for name, data in self.slices:
             for template_id, template in self.templates.items():
-                results = [r for r in build_report(data, template, self.fields)
-                           if r["type"] == "count"]
-                if not results:
-                    continue
-                csv = report_to_csv(results)
-                values = pd.read_csv(pd.io.common.StringIO(csv), dtype=str)["value"].fillna("")
+                results = build_report(data, template, self.fields)
+                ws = load_workbook(BytesIO(report_to_xlsx(results, "t", "s"))).active
+                cells = [c for row in ws.iter_rows(min_row=5, values_only=True) for c in row[1:]
+                         if c is not None]
+                # Write every expected cell the way Excel holds it (numbers as numbers).
+                expected = []
+                for r in results:
+                    expected += list(r["display"].columns)
+                    for value in r["display"].to_numpy().ravel():
+                        v = str(value)
+                        if re.match(r"^\d[\d,]*$", v):
+                            expected.append(int(v.replace(",", "")))
+                        elif re.match(r"^\d+%$", v):
+                            expected.append(int(v[:-1]) / 100)
+                        else:
+                            expected.append(v)
                 with self.subTest(f"{name} / {template_id}"):
-                    self.assertEqual([v for v in values if SMALL.match(v)], [])
+                    self.assertEqual(cells, [e for e in expected if e != ""])
 
     def test_less_than_5_label_is_never_a_lie(self):
         # Every "<5" cell must really be 1-4, and every 1-4 must be hidden.

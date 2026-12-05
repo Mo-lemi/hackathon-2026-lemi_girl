@@ -11,6 +11,7 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
 from core import auth, storage
+from core.reports import add_periods
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = ["views/1_Intake.py", "views/2_Reports.py", "views/3_Sector_Dashboard.py"]
@@ -19,9 +20,12 @@ PASSWORD = "password1"
 
 
 def fill_intake(at, register="MY-REGISTER-777"):
-    """Pick the first option in every dropdown on the Intake form and type a register number."""
+    """Pick the first option in every dropdown and tick-box list on the Intake form, and type a
+    register number."""
     at.text_input[0].input(register)
     for box in at.main.selectbox:
+        box.select(box.options[0])
+    for box in at.main.multiselect:
         box.select(box.options[0])
 
 
@@ -220,6 +224,40 @@ class TestIntake(AppTestCase):
         self.assertEqual(len(storage.load_records()), before)
         self.assertIsNotNone(self.at.main.selectbox[0].value)  # earlier answers are kept
 
+    def test_enter_does_not_save_the_form(self):
+        # The Enter setting lives in the browser, so AppTest can't press Enter: check the page
+        # asks for it. (Pressing Enter used to send a half-filled form.)
+        self.assertIn("enter_to_submit=False", (ROOT / "views/1_Intake.py").read_text(encoding="utf-8"))
+
+    def test_date_can_go_back_at_most_a_year(self):
+        from datetime import date, timedelta
+        self.open("views/1_Intake.py")
+        self.assertEqual(self.at.date_input[0].proto.min,
+                         (date.today() - timedelta(days=365)).isoformat())
+
+    def test_wait_time_is_a_dropdown(self):
+        self.open("views/1_Intake.py")
+        box = next(b for b in self.at.main.selectbox if b.label.startswith("How long"))
+        self.assertEqual(box.options, ["Same day", "1-2 days", "3-7 days", "More than a week"])
+        self.assertNotIn("Hours", " ".join(n.label for n in self.at.number_input))
+
+    def test_forms_of_abuse_takes_several_and_must_have_one(self):
+        self.open("views/1_Intake.py")
+        before = len(storage.load_records())
+        fill_intake(self.at)
+        box = next(b for b in self.at.main.multiselect if b.label.startswith("Forms of abuse"))
+        box.set_value([])  # nothing ticked
+        self.at.button[0].click().run()
+        self.assertEqual(len(self.at.error), 1)
+        self.assertIn("Forms of abuse", self.at.error[0].value)
+        self.assertEqual(len(storage.load_records()), before)
+
+        box = next(b for b in self.at.main.multiselect if b.label.startswith("Forms of abuse"))
+        box.set_value(["Physical", "Financial"])
+        self.at.button[0].click().run()
+        self.assertFalse(self.at.error)
+        self.assertEqual(storage.load_records().iloc[-1]["violence_type"], "Physical;Financial")
+
 
 class TestReports(AppTestCase):
     def test_no_organisation_box_and_nothing_built_until_both_are_chosen(self):
@@ -231,25 +269,48 @@ class TestReports(AppTestCase):
         self.at.selectbox[0].select(self.at.selectbox[0].options[0]).run()  # one is not enough
         self.assertEqual(len(self.at.table), 0)
 
-    def test_latest_quarter_is_listed_first_and_all_periods_last(self):
+    def pick(self, template_id, period_index=0):
+        """Choose a report, then (once its periods are listed) a period."""
+        self.at.selectbox[0].select(template_id).run()
+        box = self.at.selectbox[1]
+        box.select(box.options[period_index]).run()
+        return box.options
+
+    def test_period_box_waits_for_a_report(self):
         self.open("views/2_Reports.py")
-        options = self.at.selectbox[1].options
-        self.assertEqual(options[-1], "All periods")
-        self.assertEqual(options[:-1], sorted(options[:-1], reverse=True))
+        self.assertTrue(self.at.selectbox[1].disabled)
+
+    def test_dsd_report_is_quarters_only_latest_first(self):
+        self.load_sample()
+        self.open("views/2_Reports.py")
+        options = self.pick("dsd_quarterly")
+        self.assertTrue(all(" Q" in o for o in options), options)
+        self.assertEqual(options, sorted(options, reverse=True))
+        self.assertNotIn("All periods", options)
+
+    def test_donor_report_adds_financial_years_but_not_all_periods(self):
+        self.load_sample()
+        self.open("views/2_Reports.py")
+        options = self.pick("donor_results")
+        years = [o for o in options if " Q" not in o]
+        self.assertTrue(years)
+        self.assertTrue(all(o.endswith(("full year", "so far")) for o in years), years)
+        self.assertNotIn("All periods", options)
 
     def test_report_uses_only_the_signed_in_orgs_records(self):
         self.load_sample()
         self.sign_out()
         self.register("Second NGO")  # a second org with no records at all
-        for org, expected in [("Second NGO", 0), ("Lerato NGO", 150)]:
+        for org in ["Second NGO", "Lerato NGO"]:
             with self.subTest(org):
                 if org != "Second NGO":
                     self.sign_out()
                     self.sign_in(org)
                 self.open("views/2_Reports.py")
-                self.at.selectbox[0].select(self.at.selectbox[0].options[0])
-                self.at.selectbox[1].select("All periods").run()
+                period = self.pick("dsd_quarterly")[0]  # the latest quarter
                 self.assertFalse(self.at.exception, self.at.exception)
+                records = add_periods(storage.load_records(), 4)
+                expected = ((records["org"] == org) & (records["quarter"] == period)).sum()
                 line = self.at.main.caption[0].value
                 self.assertIn(f"captured by **{org}**", line)
                 self.assertIn(f"Built from **{expected:,}** intake records", line)
@@ -257,10 +318,9 @@ class TestReports(AppTestCase):
     def test_every_template_renders(self):
         self.load_sample()
         self.open("views/2_Reports.py")
-        self.at.selectbox[1].select(self.at.selectbox[1].options[0])
         for template in self.at.selectbox[0].options:
             with self.subTest(template):
-                self.at.selectbox[0].select(template).run()
+                self.pick(template)
                 self.assertFalse(self.at.exception, self.at.exception)
                 self.assertGreater(len(self.at.table), 0)
 
@@ -268,13 +328,12 @@ class TestReports(AppTestCase):
         from core.reports import load_templates
         self.load_sample()
         self.open("views/2_Reports.py")
-        self.at.selectbox[1].select("All periods")
         for template_id, template in load_templates().items():
             if template_id == "sector_overview":
                 continue
             expected = [i["short_label"] for i in template["indicators"] if i.get("headline")]
             with self.subTest(template_id):
-                self.at.selectbox[0].select(template_id).run()
+                self.pick(template_id)
                 summary = list(self.at.metric)[:len(expected)]  # the summary row comes first
                 self.assertEqual([m.label for m in summary], expected)
                 for m in self.at.metric:  # summary cards AND single-number cards
@@ -284,8 +343,7 @@ class TestReports(AppTestCase):
         from core.reports import load_templates
         self.load_sample()
         self.open("views/2_Reports.py")
-        self.at.selectbox[0].select("dsd_quarterly")
-        self.at.selectbox[1].select("All periods").run()
+        self.pick("dsd_quarterly")
         indicators = load_templates()["dsd_quarterly"]["indicators"]
         tables = [i for i in indicators if i.get("by")]
         self.assertEqual(len(self.at.table), len(tables))  # single values are big numbers
@@ -295,10 +353,17 @@ class TestReports(AppTestCase):
             for value in t.value.to_numpy().ravel():
                 self.assertNotIn(str(value).strip(), {"1", "2", "3", "4"})
 
+    def test_download_is_an_excel_file(self):
+        self.load_sample()
+        self.open("views/2_Reports.py")
+        options = self.pick("donor_results")
+        self.pick("donor_results", options.index(next(o for o in options if " Q" not in o)))
+        self.assertFalse(self.at.exception, self.at.exception)  # a financial year builds too
+        self.assertEqual(self.at.get("download_button")[0].proto.label, "Download")
+
     def test_new_org_with_no_records_still_builds_a_report(self):
         self.open("views/2_Reports.py")
-        self.at.selectbox[0].select(self.at.selectbox[0].options[0])
-        self.at.selectbox[1].select("All periods").run()
+        self.pick("dsd_quarterly")  # the current quarter is listed even with no records
         self.assertFalse(self.at.exception, self.at.exception)
         self.assertEqual([m.value for m in list(self.at.metric)[:4]], ["0", "0", "0", "0"])
 
@@ -328,8 +393,16 @@ class TestSectorDashboard(AppTestCase):
         # The line chart's data uses the short labels, so the legend isn't cut off.
         from core.reports import load_templates
         shorts = {i.get("short_label") for i in load_templates()["sector_overview"]["indicators"]
-                  if i["type"] == "percent"}
+                  if i["type"] == "percent" and i.get("trend", True)}
         self.assertEqual(shorts, {"Seen within 48 hours", "Has a safety plan"})
+
+    def test_more_than_one_form_is_a_metric_but_not_on_the_trend(self):
+        self.open("views/3_Sector_Dashboard.py")
+        self.at.selectbox[0].select("All periods").run()
+        labels = [m.label for m in self.at.metric]
+        self.assertIn("% of clients experiencing more than one form of abuse", labels)
+        captions = " ".join(c.value for c in self.at.main.caption)
+        self.assertIn("add up to more than 100%", captions)
 
 
 class TestStorage(AppTestCase):

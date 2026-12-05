@@ -5,6 +5,7 @@
 # Field types:
 #   select      -> pick one option
 #   multiselect -> pick several; stored as "A;B;C"
+#                  add `required = true` if at least one option must be ticked
 #   number      -> whole number, 0 or more
 #
 # SAFETY RULE: never add free-text or identifying fields (name, ID number, phone, address,
@@ -50,9 +51,12 @@ options = ["Dube", "Orlando East", "Orlando West", "Meadowlands", "Diepkloof", "
 
 [[fields]]
 name = "violence_type"
-label = "Main type of violence"
-type = "select"
-options = ["Physical", "Sexual", "Emotional / psychological", "Economic", "Other"]
+# Most clients experience more than one form of abuse (POWA), so this is tick-all-that-apply.
+# "Financial" matches POWA's wording (Physical, Sexual, Emotional, Financial).
+label = "Forms of abuse (tick all that apply)"
+type = "multiselect"
+required = true
+options = ["Physical", "Sexual", "Emotional / psychological", "Financial", "Other"]
 
 [[fields]]
 name = "services"
@@ -74,9 +78,11 @@ type = "select"
 options = ["Yes", "No"]
 
 [[fields]]
-name = "hours_to_first_service"
-label = "Hours from first contact to first service"
-type = "number"
+# Feeds "% seen within 48 hours": "Same day" and "1-2 days" count as within 48 hours.
+name = "wait_for_first_service"
+label = "How long did the client wait for their first service?"
+type = "select"
+options = ["Same day", "1-2 days", "3-7 days", "More than a week"]
 
 [[fields]]
 name = "shelter_nights"

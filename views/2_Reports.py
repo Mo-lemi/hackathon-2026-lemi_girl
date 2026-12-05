@@ -4,7 +4,9 @@ import re
 import streamlit as st
 
 from core.anonymise import THRESHOLD
-from core.reports import build_report, headline_value, quarter_months, report_to_csv
+from core.export import report_to_xlsx
+from core.reports import (HIDDEN_NOTE, KEY_TEXT, build_report, describe_period, has_hidden,
+                          headline_value, percent_caption)
 from core.ui import period_filter, setup
 
 ctx = setup("Reports")
@@ -24,8 +26,13 @@ c1, c2, c3 = st.columns([2, 2, 1], vertical_alignment="bottom")
 with c1:
     template_id = st.selectbox("Report", report_ids, index=None, placeholder="Choose a report",
                                format_func=lambda t: templates[t]["name"])
+fy_start = ctx["cfg"].get("financial_year_start_month", 4)
 with c2:
-    data, period = period_filter(org_records, placeholder="Choose a period")
+    # Each report allows its own periods (TOML key `periods`): DSD = quarters only.
+    kinds = templates[template_id].get("periods", ["quarter"]) if template_id else []
+    data, period = period_filter(org_records, kinds, fy_start,
+                                 placeholder="Choose a period" if template_id else "Choose a report first",
+                                 disabled=not template_id)
 
 if not (template_id and period):
     st.caption("Choose a report and a period to build the report.")
@@ -34,25 +41,23 @@ if not (template_id and period):
 template = templates[template_id]
 
 # One short line instead of a heading + info box: who it's for, what it's built from.
-if period == "All periods":
-    when = "all periods"
-else:
-    when = f"{period} ({quarter_months(period, ctx['cfg'].get('financial_year_start_month', 4))})"
+when = describe_period(period, fy_start)
 st.caption(
     f"For **{template.get('audience', '')}** · Built from **{len(data):,}** intake records "
     f"captured by **{org}** in **{when}** · Counts from 1 to {THRESHOLD - 1} show as "
     f"\"<{THRESHOLD}\"",
-    help="Small numbers are hidden so clients in small groups can't be identified. Cells marked "
-         "\"hidden\" may be bigger: they are hidden so a \"<5\" can't be worked out from a total.",
+    help="Small groups are never shown, so clients can't be identified. " + KEY_TEXT,
 )
 
 results = build_report(data, template, ctx["fields"])
 
 c3.download_button(
     "Download",
-    data=report_to_csv(results),
-    file_name=re.sub(r"[^A-Za-z0-9]+", "_", f"{template_id} {org} {period}").strip("_") + ".csv",
-    mime="text/csv",
+    data=report_to_xlsx(results, template["name"],
+                        f"For {template.get('audience', '')} · {org} · {when} · "
+                        f"built from {len(data):,} intake records"),
+    file_name=re.sub(r"[^A-Za-z0-9]+", "_", f"{template_id} {org} {period}").strip("_") + ".xlsx",
+    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     icon=":material/download:",
     width="stretch",
 )
@@ -91,10 +96,11 @@ def card(r):
         if r["shape"] == "single":
             st.metric(r["label"], headline_value(r) or "–", label_visibility="collapsed")
             if r["type"] == "percent":
-                row = r["display"].iloc[-1]
-                st.caption(f"{row['Clients']} of {row['Out of']} clients")
+                st.caption(percent_caption(r["display"].iloc[-1]))
         else:
             st.table(r["display"])  # st.table wraps long labels instead of cutting them off
+            if has_hidden(r):
+                st.caption(HIDDEN_NOTE)
         st.caption(r["how"] + (f" {r['note']}" if r["note"] else ""))
 
 

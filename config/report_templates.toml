@@ -11,9 +11,17 @@
 #       share   = how records split across the `by` categories, as % of the total
 #   where            -> optional filter: list of [field, operator, value]
 #                       operators: ==  !=  <=  >=  <  >  contains (for multiselect)  in (value is a list)
-#   by               -> optional: break down by this field (rows)
+#                                  "count >=" (multiselect: at least this many options ticked)
+#   by               -> optional: break down by this field (rows). For a multiselect field a client
+#                       is counted in every row they ticked, so the rows add up to MORE than the
+#                       number of clients. There is no Total row then: the bottom row is
+#                       "All clients (each counted once)", and shares are % of those clients.
 #   split            -> optional: second breakdown (columns). Use sparingly: combining breakdowns
 #                       can identify people in small groups.
+#   (template) periods -> which periods the report can be built for, any of:
+#                       "quarter", "year" (financial year), "all" (everything). Default ["quarter"].
+#   people           -> optional, for `sum`: true = the sum counts PEOPLE (e.g. children), so a
+#                       total of 1-4 is hidden as "<5" too. (Bed-nights are not people.)
 #   note             -> optional text shown under the indicator
 #   section          -> optional group heading on the Reports page, e.g. "Shelter" (default "Other")
 #   headline         -> optional: true = also show as a summary card at the top of the report
@@ -21,6 +29,8 @@
 #   hide_if_zero     -> optional: categories to leave out when they have no clients
 #                       (default ["None"], so "Referred to: None 0" never shows)
 #   how              -> optional: write the "How this is counted" sentence yourself
+#   trend            -> optional (Sector Dashboard percents): false = leave it out of the
+#                       "higher is better" trend chart
 #                       (by default it is generated from type / where / field / by)
 #
 # Every table goes through small-number suppression (counts of 1-4 shown as "<5").
@@ -30,6 +40,7 @@
 name = "DSD quarterly report"
 audience = "Department of Social Development"
 description = "DRAFT: placeholder fields based on typical Victim Empowerment Programme reporting. Replace with the real DSD template."
+periods = ["quarter"]  # DSD reports per quarter of the April-March financial year
 
 [[templates.dsd_quarterly.indicators]]
 id = "new_clients"
@@ -49,11 +60,21 @@ type = "count"
 where = [["disability", "==", "Yes"]]
 
 [[templates.dsd_quarterly.indicators]]
-id = "violence_type"
+id = "forms_of_abuse"
 section = "Clients served"
-label = "New clients by main type of violence"
+label = "Clients who experienced each form of abuse (a client can have more than one)"
 type = "count"
 by = "violence_type"
+how = "Each client is counted once under every form of abuse they experienced, so the rows add up to more than the number of clients. The bottom row is the number of clients, each counted once."
+
+[[templates.dsd_quarterly.indicators]]
+id = "more_than_one_form"
+section = "Clients served"
+label = "% of clients experiencing more than one form of abuse"
+short_label = "More than one form of abuse"
+type = "percent"
+numerator_where = [["violence_type", "count >=", 2]]
+how = "Clients who ticked two or more forms of abuse, as a % of all clients."
 
 [[templates.dsd_quarterly.indicators]]
 id = "psychosocial_support"
@@ -88,6 +109,7 @@ section = "Shelter"
 label = "Children accompanying clients into shelter"
 type = "sum"
 field = "children_accompanying"
+people = true  # children are people: 1-4 children is a small group
 where = [["services", "contains", "Shelter"]]
 
 [[templates.dsd_quarterly.indicators]]
@@ -105,6 +127,7 @@ by = "referred_to"
 name = "Donor results report"
 audience = "Donors / funders"
 description = "DRAFT: quality indicators as percentages with clear denominators (survivor-centred reporting)."
+periods = ["quarter", "year"]
 
 [[templates.donor_results.indicators]]
 id = "service_within_48h"
@@ -113,7 +136,8 @@ headline = true
 short_label = "First service within 48h"
 label = "% of clients who got a first service within 48 hours of first contact"
 type = "percent"
-numerator_where = [["hours_to_first_service", "<=", 48]]
+numerator_where = [["wait_for_first_service", "in", ["Same day", "1-2 days"]]]
+how = "Clients who waited 2 days or less (same day or 1-2 days) for their first service, as a % of all clients."
 
 [[templates.donor_results.indicators]]
 id = "safety_plan_by_disability"
@@ -130,10 +154,11 @@ note = "Compare clients with and without a disability to spot gaps in access."
 id = "services_delivered"
 section = "Services"
 headline = true
-short_label = "Services delivered"
-label = "Services delivered (one client can get several)"
+short_label = "Clients given services"
+label = "Clients who received each service (a client can get several)"
 type = "count"
 by = "services"
+how = "Each client is counted once under every service they received, so the rows add up to more than the number of clients. The bottom row is the number of clients, each counted once."
 
 # ---------------------------------------------------------------------------------------------
 # Used by the Sector Dashboard: percentages only, all organisations combined.
@@ -141,10 +166,11 @@ by = "services"
 name = "Sector overview"
 audience = "Sector / public advocacy"
 description = "Anonymised trends across all organisations. Percentages only."
+periods = ["quarter", "year", "all"]
 
 [[templates.sector_overview.indicators]]
 id = "share_violence_type"
-label = "Main type of violence"
+label = "Forms of abuse experienced"
 type = "share"
 by = "violence_type"
 
@@ -156,7 +182,7 @@ by = "age_band"
 
 [[templates.sector_overview.indicators]]
 id = "share_services"
-label = "Services delivered"
+label = "Services received"
 type = "share"
 by = "services"
 
@@ -172,7 +198,7 @@ id = "sector_48h"
 label = "% of clients who got a first service within 48 hours"
 short_label = "Seen within 48 hours"
 type = "percent"
-numerator_where = [["hours_to_first_service", "<=", 48]]
+numerator_where = [["wait_for_first_service", "in", ["Same day", "1-2 days"]]]
 
 [[templates.sector_overview.indicators]]
 id = "sector_safety_plan"
@@ -180,3 +206,11 @@ label = "% of clients with a safety plan"
 short_label = "Has a safety plan"
 type = "percent"
 numerator_where = [["safety_plan", "==", "Yes"]]
+
+[[templates.sector_overview.indicators]]
+id = "sector_more_than_one_form"
+label = "% of clients experiencing more than one form of abuse"
+short_label = "More than one form of abuse"
+type = "percent"
+numerator_where = [["violence_type", "count >=", 2]]
+trend = false  # not a "higher is better" service measure, so it stays off the trend chart

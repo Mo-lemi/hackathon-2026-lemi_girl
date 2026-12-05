@@ -13,7 +13,8 @@ st.title("Sector Dashboard")
 st.write("Anonymised sector-wide trends, for funding advocacy. "
          "Percentages only. Any group smaller than 5 is hidden.")
 
-data, period = period_filter(ctx["records"], placeholder="Choose a period")
+data, period = period_filter(ctx["records"], template.get("periods", ["quarter", "year", "all"]),
+                             ctx["cfg"].get("financial_year_start_month", 4))
 if period is None:
     st.caption("Choose a period to see the dashboard.")
     st.stop()
@@ -29,12 +30,14 @@ for col, r in zip(cols, percents):
     col.metric(r["label"], overall_row(r)["%"] or "n/a",
                help=f"Out of {overall_row(r)['Out of']} clients")
 
-# How cases break down (each bar is a % of the total).
+# How cases break down (each bar is a % of the clients).
 chart_cols = st.columns(2)
 for i, r in enumerate(shares):
     with chart_cols[i % 2]:
-        st.markdown(f"**{r['label']}** (% of total)")
+        st.markdown(f"**{r['label']}** (% of clients)")
         st.bar_chart(r["chart"], horizontal=True, y_label="", x_label="%")
+        if r["multi"]:
+            st.caption("A client can have more than one, so the bars add up to more than 100%.")
         hidden = r["chart"].index[r["chart"].iloc[:, 0].isna()].tolist()
         if hidden:
             st.caption("Hidden (fewer than 5): " + ", ".join(hidden))
@@ -43,7 +46,9 @@ for i, r in enumerate(shares):
 st.subheader("Trend by quarter")
 st.caption("Service quality across the sector, all quarters (not only the period chosen above). "
            "Higher is better. A gap means too few clients that quarter to show safely.")
-percent_only = {"indicators": [i for i in template["indicators"] if i["type"] == "percent"]}
+# Only "higher is better" service measures (indicators with `trend = false` are left out).
+percent_only = {"indicators": [i for i in template["indicators"]
+                               if i["type"] == "percent" and i.get("trend", True)]}
 trend = {}  # {indicator label: {quarter: %}}
 for quarter, q_data in ctx["records"].groupby("quarter"):
     for r in build_report(q_data, percent_only, fields):
