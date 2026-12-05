@@ -23,6 +23,8 @@ if auth.signed_in_org() is None:
 pages = [
     st.Page("home.py", title="Home", icon=":material/home:", default=True),
     st.Page("views/1_Intake.py", title="Intake", icon=":material/edit_note:", url_path="intake"),
+    st.Page("views/4_Find_a_case.py", title="Find a case", icon=":material/search:",
+            url_path="find-a-case"),
     st.Page("views/2_Reports.py", title="Reports", icon=":material/description:",
             url_path="reports"),
     st.Page("views/3_Sector_Dashboard.py", title="Sector Dashboard",

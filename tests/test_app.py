@@ -14,7 +14,8 @@ from core import auth, storage
 from core.reports import add_periods
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGES = ["views/1_Intake.py", "views/2_Reports.py", "views/3_Sector_Dashboard.py"]
+PAGES = ["views/1_Intake.py", "views/2_Reports.py", "views/3_Sector_Dashboard.py",
+         "views/4_Find_a_case.py"]
 SECRETS = {"CFN_SECRET_KEY": "test-key"}
 PASSWORD = "password1"
 
@@ -261,6 +262,53 @@ class TestIntake(AppTestCase):
         self.at.button[0].click().run()
         self.assertFalse(self.at.error)
         self.assertEqual(storage.load_records().iloc[-1]["violence_type"], "Physical;Financial")
+
+
+class TestFindACase(AppTestCase):
+    def save_case(self, register="MY-REGISTER-777"):
+        self.open("views/1_Intake.py")
+        fill_intake(self.at, register)
+        self.at.button[0].click().run()
+        return self.at.success[0].value.split("**")[1]  # the CFN shown after saving
+
+    def find(self, query):
+        self.open("views/4_Find_a_case.py")
+        self.at.text_input[0].input(query)
+        self.at.button[0].click().run()
+        self.assertFalse(self.at.exception, self.at.exception)
+
+    def test_a_saved_case_is_found_by_register_number_and_by_cfn(self):
+        cfn = self.save_case()
+        for query in ["MY-REGISTER-777", cfn]:
+            with self.subTest(query):
+                self.find(query)
+                self.assertIn(cfn, self.at.success[0].value)
+                self.assertEqual(len(self.at.table), 1)
+                self.assertNotIn("MY-REGISTER-777", self.at.table[0].value.to_string())
+
+    def test_search_box_clears_after_searching(self):
+        # Clearing happens in the browser, so AppTest can't see it: check the page asks for it.
+        page = (ROOT / "views/4_Find_a_case.py").read_text(encoding="utf-8")
+        self.assertIn("clear_on_submit=True", page)
+
+    def test_unknown_number_says_not_found(self):
+        self.find("NOT-A-REAL-NUMBER")
+        self.assertEqual(len(self.at.warning), 1)
+        self.assertEqual(len(self.at.table), 0)
+
+    def test_another_organisation_cannot_find_it(self):
+        cfn = self.save_case()
+        self.sign_out()
+        self.register("Other NGO")
+        for query in ["MY-REGISTER-777", cfn]:
+            with self.subTest(query):
+                self.find(query)
+                self.assertEqual(len(self.at.table), 0)
+
+    def test_page_lists_no_clients_before_a_search(self):
+        self.save_case()
+        self.open("views/4_Find_a_case.py")
+        self.assertEqual(len(self.at.table), 0)
 
 
 class TestReports(AppTestCase):

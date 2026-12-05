@@ -18,10 +18,11 @@ st.markdown(f"**{TAGLINE}** Capture a case once; DSD and donor reports build the
 # One card per page: (page file, icon, title, one line of text).
 cards = [
     ("views/1_Intake.py", ":material/edit_note:", "Intake", "Record a case. The client gets an anonymised file number."),
+    ("views/4_Find_a_case.py", ":material/search:", "Find a case", "Look up a client by register number or CFN."),
     ("views/2_Reports.py", ":material/description:", "Reports", "A DSD or donor report in one click, ready to download."),
     ("views/3_Sector_Dashboard.py", ":material/insights:", "Sector Dashboard", "Sector-wide trends, percentages only."),
 ]
-for col, (page, icon, title, text) in zip(st.columns(3), cards):
+for col, (page, icon, title, text) in zip(st.columns(len(cards)), cards):
     with col.container(border=True):
         st.markdown(f"##### {icon} {title}")
         st.caption(text)

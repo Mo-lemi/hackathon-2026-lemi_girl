@@ -31,7 +31,8 @@ need. Khepcha is an intake-to-reporting pipeline built in Streamlit:
 2. **Intake:** a social worker records a case at the point of service, using dropdowns only (age
    group, area, forms of abuse (tick all that apply), services given, referral, ...). The
    client's existing register or file number is turned into an anonymised **Client File Number (CFN)**, and the register
-   number itself is never stored.
+   number itself is never stored. **Find a case** looks a client up again by register number or
+   CFN: exact match only, and only within the signed-in organisation.
 3. **Reports:** pick a report (DSD quarterly or donor results) and a period. The report is built
    from that organisation's own records only, with a line saying exactly what it was built from,
    and can be downloaded as an Excel file laid out like the page. Report fields come from a config file
@@ -97,10 +98,12 @@ They use a temporary database, so the demo data is not touched.
 | Path | What it is |
 |---|---|
 | `app.py` | Entry point: sign-in gate, page menu, sidebar |
-| `home.py`, `views/` | The pages (sign in, home, intake, reports, sector dashboard) |
+| `home.py`, `views/` | The pages (sign in, home, intake, find a case, reports, sector dashboard) |
 | `config/intake_fields.toml` | Intake form fields, sample organisations, financial year start |
 | `config/report_templates.toml` | DSD, donor and sector report templates |
 | `core/anonymise.py` | Client File Numbers and small-number suppression |
+| `core/cases.py` | Find a case: exact CFN lookup within one organisation |
+| `core/export.py` | Excel (.xlsx) report download |
 | `core/reports.py` | Builds report tables from the templates (only suppressed tables leave it) |
 | `core/auth.py`, `core/storage.py` | Registration and sign-in; SQLite storage |
 | `core/mock_data.py` | Fictional sample data and organisation profiles |
