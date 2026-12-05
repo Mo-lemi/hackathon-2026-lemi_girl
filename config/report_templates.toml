@@ -27,9 +27,9 @@
 
 # ---------------------------------------------------------------------------------------------
 [templates.dsd_quarterly]
-name = "DSD quarterly progress report (DRAFT placeholder)"
+name = "DSD quarterly report"
 audience = "Department of Social Development"
-description = "Placeholder fields based on typical Victim Empowerment Programme reporting. Replace with the real DSD template."
+description = "DRAFT: placeholder fields based on typical Victim Empowerment Programme reporting. Replace with the real DSD template."
 
 [[templates.dsd_quarterly.indicators]]
 id = "new_clients"
@@ -102,9 +102,9 @@ by = "referred_to"
 
 # ---------------------------------------------------------------------------------------------
 [templates.donor_results]
-name = "Donor results report (DRAFT placeholder)"
+name = "Donor results report"
 audience = "Donors / funders"
-description = "Quality indicators as percentages with clear denominators (survivor-centred reporting)."
+description = "DRAFT: quality indicators as percentages with clear denominators (survivor-centred reporting)."
 
 [[templates.donor_results.indicators]]
 id = "service_within_48h"

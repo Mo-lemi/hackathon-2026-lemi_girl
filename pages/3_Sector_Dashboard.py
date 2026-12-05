@@ -13,7 +13,10 @@ st.title("Sector Dashboard")
 st.write("Anonymised trends across all participating organisations, for funding advocacy. "
          "Percentages only. Any group smaller than 5 is hidden.")
 
-data, period = period_filter(ctx["records"])
+data, period = period_filter(ctx["records"], placeholder="Choose a period")
+if period is None:
+    st.caption("Choose a period to see the dashboard.")
+    st.stop()
 st.caption(f"{data['org'].nunique()} organisations · {period}")
 
 results = build_report(data, template, fields)

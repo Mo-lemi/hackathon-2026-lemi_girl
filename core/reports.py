@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from core.anonymise import THRESHOLD, suppression_mask, to_display
+from core.anonymise import THRESHOLD, is_small, suppression_mask, to_display
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 
@@ -156,7 +156,7 @@ def _chart(values, mask):
 def _count(df, ind, fields):
     counts = _drop_empty(_table(df, fields, ind.get("by"), ind.get("split")), _hide(ind))
     mask = suppression_mask(counts, THRESHOLD)
-    return to_display(counts, mask), _chart(counts, mask)
+    return to_display(counts, mask, is_small(counts)), _chart(counts, mask)
 
 
 def _sum(df, ind, fields):
@@ -166,7 +166,14 @@ def _sum(df, ind, fields):
     values = _table(df, fields, by, split, value=ind["field"], column="Total")
     values = values.reindex(index=people.index, columns=people.columns)
     mask = suppression_mask(people, THRESHOLD)
-    return to_display(values, mask, hidden_label="hidden (<5 clients)"), _chart(values, mask)
+    return to_display(values, mask), _chart(values, mask)  # hidden sums show as "hidden"
+
+
+def _label(count, hide):
+    """One count as text: "<5" only if it really is 1-4, "hidden" if hidden for another reason."""
+    if not hide:
+        return f"{count:,}"
+    return "<5" if 0 < count < THRESHOLD else "hidden"
 
 
 def _percent(df, ind, fields):
@@ -185,8 +192,8 @@ def _percent(df, ind, fields):
     display = pd.DataFrame(index=den.index)
     display["%"] = [("hidden" if hide[i] else ("" if pd.isna(pct[i]) else f"{pct[i]:.0f}%"))
                     for i in den.index]
-    display["Clients"] = ["<5" if (num_mask[i] or rest_small[i]) else f"{num[i]:,}" for i in den.index]
-    display["Out of"] = ["<5" if den_mask[i] else f"{den[i]:,}" for i in den.index]
+    display["Clients"] = [_label(num[i], num_mask[i] or rest_small[i]) for i in den.index]
+    display["Out of"] = [_label(den[i], den_mask[i]) for i in den.index]
     chart = pct.mask(hide).to_frame("%").drop(index="Total", errors="ignore")
     return display, chart
 

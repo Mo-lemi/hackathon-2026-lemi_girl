@@ -13,8 +13,18 @@ cfg = ctx["cfg"]
 st.title("Intake")
 st.write("Record a new case. Dropdowns only, so no identifying details end up in the data.")
 
-with st.form("intake", clear_on_submit=True):
-    org = st.selectbox("Organisation", cfg["orgs"])
+# After a successful save the page reloads with a brand-new (empty) form, and the CFN is shown
+# here. If saving fails, the form keeps what was picked, so nothing has to be chosen again.
+saved_cfn = st.session_state.pop("saved_cfn", None)
+if saved_cfn:
+    st.success(f"Case saved. Client File Number: **{saved_cfn}**")
+    st.caption("Write this CFN in the client's paper file. The same register number "
+               "always gives the same CFN, so it can be looked up again.")
+
+form_number = st.session_state.setdefault("intake_form_number", 0)
+with st.form(f"intake_{form_number}"):
+    # Dropdowns start empty, so a rushed save can't record default answers nobody chose.
+    org = st.selectbox("Organisation", cfg["orgs"], index=None, placeholder="Choose an organisation")
     register_number = st.text_input(
         "Your organisation's register / file number",
         help="Used only to create the anonymised Client File Number. It is NOT stored.",
@@ -27,7 +37,8 @@ with st.form("intake", clear_on_submit=True):
         with cols[i % 2]:
             name, label = field["name"], field["label"]
             if field["type"] == "select":
-                values[name] = st.selectbox(label, field["options"])
+                values[name] = st.selectbox(label, field["options"], index=None,
+                                            placeholder="Choose an option")
             elif field["type"] == "multiselect":
                 values[name] = ";".join(st.multiselect(label, field["options"]))
             elif field["type"] == "number":
@@ -36,12 +47,16 @@ with st.form("intake", clear_on_submit=True):
     submitted = st.form_submit_button("Save case", type="primary")
 
 if submitted:
+    labels = {f["name"]: f["label"] for f in cfg["fields"]}
+    missing = ([] if org else ["Organisation"]) + [labels[n] for n, v in values.items() if v is None]
     if not register_number.strip():
         st.error("Enter the register / file number so a Client File Number can be created.")
+    elif missing:
+        st.error("Please choose: " + ", ".join(missing) + ". Nothing was saved.")
     else:
         cfn = make_cfn(org, register_number, ctx["key"])
         record = {"cfn": cfn, "org": org, "intake_date": intake_date.isoformat(), **values}
         storage.add_record(cfg, record)
-        st.success(f"Case saved. Client File Number: **{cfn}**")
-        st.caption("Write this CFN in the client's paper file. The same register number "
-                   "always gives the same CFN, so it can be looked up again.")
+        st.session_state["saved_cfn"] = cfn
+        st.session_state["intake_form_number"] += 1  # a new form key = a fresh, empty form
+        st.rerun()

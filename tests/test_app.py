@@ -55,11 +55,22 @@ class TestNavigation(AppTestCase):
                 self.assertEqual(len(self.at.warning), 0)
 
 
+def fill_intake(at, register="MY-REGISTER-777"):
+    """Pick the first option in every dropdown on the Intake form and type a register number."""
+    at.text_input[0].input(register)
+    for box in at.main.selectbox:
+        box.select(box.options[0])
+
+
 class TestIntake(AppTestCase):
+    def test_dropdowns_start_empty(self):
+        self.open("pages/1_Intake.py")
+        self.assertTrue(all(box.value is None for box in self.at.main.selectbox))
+
     def test_saving_a_case_gives_a_cfn_and_never_stores_the_register_number(self):
         self.open("pages/1_Intake.py")
         before = len(storage.load_records())
-        self.at.text_input[0].input("MY-REGISTER-777")
+        fill_intake(self.at)
         self.at.button[0].click().run()  # the form's "Save case" button
         self.assertFalse(self.at.exception, self.at.exception)
 
@@ -69,12 +80,41 @@ class TestIntake(AppTestCase):
         everything = records.astype(str).to_string()
         self.assertNotIn("MY-REGISTER-777", everything.upper())
 
+    def test_form_is_empty_again_after_a_successful_save(self):
+        self.open("pages/1_Intake.py")
+        fill_intake(self.at)
+        self.at.button[0].click().run()
+        self.assertTrue(all(box.value is None for box in self.at.main.selectbox))
+        self.assertEqual(self.at.text_input[0].value, "")
+
     def test_empty_register_number_shows_an_error_and_saves_nothing(self):
         self.open("pages/1_Intake.py")
         before = len(storage.load_records())
         self.at.button[0].click().run()
         self.assertEqual(len(self.at.error), 1)
         self.assertEqual(len(storage.load_records()), before)
+
+    def test_unanswered_dropdown_is_named_saves_nothing_and_keeps_the_answers(self):
+        self.open("pages/1_Intake.py")
+        before = len(storage.load_records())
+        fill_intake(self.at)
+        first_label = self.at.main.selectbox[1].label
+        self.at.main.selectbox[1].set_value(None)  # leave one question unanswered
+        self.at.button[0].click().run()
+        self.assertEqual(len(self.at.error), 1)
+        self.assertIn(first_label, self.at.error[0].value)
+        self.assertEqual(len(storage.load_records()), before)
+        self.assertIsNotNone(self.at.main.selectbox[0].value)  # the organisation is still picked
+
+
+class TestSectorDashboard(AppTestCase):
+    def test_waits_for_a_period_then_shows_charts(self):
+        self.open("pages/3_Sector_Dashboard.py")
+        self.assertIsNone(self.at.selectbox[0].value)
+        self.assertIn("Choose a period", self.at.main.caption[-1].value)
+        self.at.selectbox[0].select("All periods").run()
+        self.assertFalse(self.at.exception, self.at.exception)
+        self.assertGreater(len(self.at.metric), 0)
 
 
 class TestReports(AppTestCase):
@@ -112,6 +152,7 @@ class TestReports(AppTestCase):
         page_text = " ".join(m.value for m in self.at.markdown)
         self.assertNotIn("report_templates.toml", page_text)
         self.assertNotIn("(demo)", " ".join(self.at.selectbox[0].options))
+        self.assertNotIn("placeholder", " ".join(self.at.selectbox[1].options).lower())
 
 
 class TestStorage(AppTestCase):
@@ -129,7 +170,7 @@ class TestStorage(AppTestCase):
 class TestDemoTools(AppTestCase):
     def test_reset_brings_back_the_mock_data(self):
         self.open("pages/1_Intake.py")
-        self.at.text_input[0].input("REG-TEMP")
+        fill_intake(self.at, "REG-TEMP")
         self.at.button[0].click().run()
         added = len(storage.load_records())
         self.at.sidebar.button[0].click().run()  # "Reset demo data"

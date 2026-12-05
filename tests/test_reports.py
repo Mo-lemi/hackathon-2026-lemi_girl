@@ -99,6 +99,24 @@ class TestNoSmallNumbersLeak(unittest.TestCase):
                 with self.subTest(f"{name} / {template_id}"):
                     self.assertEqual([v for v in values if SMALL.match(v)], [])
 
+    def test_less_than_5_label_is_never_a_lie(self):
+        # Every "<5" cell must really be 1-4, and every 1-4 must be hidden.
+        from core.reports import _drop_empty, _hide, _table
+        for name, data in self.slices:
+            for template_id, template in self.templates.items():
+                for ind, r in zip(template["indicators"], build_report(data, template, self.fields)):
+                    if r["type"] != "count":
+                        continue
+                    raw = _drop_empty(_table(apply_where(data, ind.get("where")), self.fields,
+                                             ind.get("by"), ind.get("split")), _hide(ind))
+                    for row in raw.index:
+                        for col in raw.columns:
+                            shown, value = r["display"].at[row, col], raw.at[row, col]
+                            with self.subTest(f"{name} / {r['id']} / {row} / {col}"):
+                                self.assertEqual(shown == "<5", 1 <= value <= 4)
+                                if shown not in ("<5", "hidden"):
+                                    self.assertEqual(shown, f"{value:,}")
+
     def test_every_template_builds_on_empty_data(self):
         empty = self.slices[-1][1]
         for template_id, template in self.templates.items():

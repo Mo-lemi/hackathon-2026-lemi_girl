@@ -81,14 +81,26 @@ def suppression_mask(counts, threshold=THRESHOLD):
     return mask
 
 
-def to_display(values, mask, hidden_label="<5", fmt="{:,.0f}"):
-    """Turn a numeric table into text, replacing hidden cells with a label."""
+def is_small(counts, threshold=THRESHOLD):
+    """True where a count is 1 to threshold-1 (the cells that really are "<5")."""
+    return (counts > 0) & (counts < threshold)
+
+
+def to_display(values, mask, small=None, fmt="{:,.0f}"):
+    """Turn a numeric table into text, replacing hidden cells with a label.
+
+    Two labels, so the table never says something untrue:
+      "<5"     -> the value really is 1-4 (`small` is True)
+      "hidden" -> the value may be bigger; it is hidden only so a "<5" cell can't be
+                  worked out from the total (secondary suppression), or because it is a
+                  sum from fewer than 5 clients.
+    """
     out = values.copy().astype(object)
     for r in values.index:
         for k in values.columns:
             v = values.at[r, k]
             if mask.at[r, k]:
-                out.at[r, k] = hidden_label
+                out.at[r, k] = "<5" if small is not None and small.at[r, k] else "hidden"
             elif pd.isna(v):
                 out.at[r, k] = ""
             else:
@@ -98,4 +110,4 @@ def to_display(values, mask, hidden_label="<5", fmt="{:,.0f}"):
 
 def suppress(counts, threshold=THRESHOLD):
     """Shortcut: a count table -> a display table with small numbers shown as "<5"."""
-    return to_display(counts, suppression_mask(counts, threshold))
+    return to_display(counts, suppression_mask(counts, threshold), is_small(counts, threshold))

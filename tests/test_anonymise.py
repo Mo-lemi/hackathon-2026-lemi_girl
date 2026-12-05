@@ -39,6 +39,11 @@ class TestSuppression(unittest.TestCase):
         counts = pd.DataFrame({"Clients": [3, 12]}, index=["a", "b"])
         self.assertEqual(suppress(counts)["Clients"].tolist(), ["<5", "12"])
 
+    def test_cells_hidden_only_to_protect_a_neighbour_say_hidden_not_less_than_5(self):
+        # "a" is really 3 -> "<5". "c" is 7, hidden so "a" can't be worked out -> "hidden".
+        counts = pd.DataFrame({"Clients": [3, 10, 7, 20]}, index=["a", "b", "c", "Total"])
+        self.assertEqual(suppress(counts)["Clients"].tolist(), ["<5", "10", "hidden", "20"])
+
     def test_one_hidden_cell_next_to_a_total_hides_another_cell(self):
         # Without secondary suppression, "a" could be worked out as 20 - 10 - 7 = 3.
         counts = pd.DataFrame({"Clients": [3, 10, 7, 20]}, index=["a", "b", "c", "Total"])
