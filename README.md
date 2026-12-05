@@ -2,6 +2,10 @@
 
 16 Days of Activism Technology Hackathon, 5 December 2026 (Celsiq Data x WeThinkCode_).
 
+**Live demo:** https://hackathon-2026-lemigir-qwggsftod5knoar2nfa7dq.streamlit.app/
+(sign in as `Org A` with password `demo`, or register a new organisation; all data is fictional.
+If the app is asleep, click "Wake up" and give it a minute.)
+
 ## Team
 | | |
 |---|---|
