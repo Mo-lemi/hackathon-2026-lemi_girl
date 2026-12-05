@@ -65,8 +65,42 @@ if headlines:
         col.metric(r["short_label"], headline_value(r) or "–", help=r["how"], border=True)
 st.divider()
 
-for r in results:
-    st.markdown(f"**{r['label']}**")
-    st.dataframe(r["display"], width="content")
-    if r["note"]:
-        st.caption(r["note"])
+# ---------- The report as a grid of cards, 3 across (fits on about one screen) ----------
+CARD_HEIGHT = 400  # same height for every card, so the rows line up
+WIDTH = {"two_way": 2, "breakdown": 1, "single": 1}  # a wide age x sex table takes 2 of 3 columns
+
+
+def grid_rows(items, per_row=3):
+    """Group results into rows whose widths add up to at most `per_row`."""
+    rows, row, used = [], [], 0
+    for r in items:
+        w = WIDTH[r["shape"]]
+        if used + w > per_row:
+            rows.append(row)
+            row, used = [], 0
+        row.append(r)
+        used += w
+    return rows + ([row] if row else [])
+
+
+def card(r):
+    """One indicator in a bordered box: section, title, the (already suppressed) numbers, how."""
+    with st.container(border=True, height=CARD_HEIGHT):
+        st.caption(r["section"].upper())
+        st.markdown(f"**{r['label']}**")
+        if r["shape"] == "single":
+            st.metric(r["label"], headline_value(r) or "–", label_visibility="collapsed")
+            if r["type"] == "percent":
+                row = r["display"].iloc[-1]
+                st.caption(f"{row['Clients']} of {row['Out of']} clients")
+        else:
+            st.table(r["display"])  # st.table wraps long labels instead of cutting them off
+        st.caption(r["how"] + (f" {r['note']}" if r["note"] else ""))
+
+
+for row in grid_rows(results):
+    widths = [WIDTH[r["shape"]] for r in row]
+    columns = st.columns(widths + [3 - sum(widths)] if sum(widths) < 3 else widths)
+    for column, r in zip(columns, row):
+        with column:
+            card(r)

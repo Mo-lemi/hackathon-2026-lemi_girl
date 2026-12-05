@@ -226,10 +226,10 @@ class TestReports(AppTestCase):
         self.open("views/2_Reports.py")
         self.assertEqual([box.label for box in self.at.selectbox], ["Report", "Reporting period"])
         self.assertEqual([box.value for box in self.at.selectbox], [None, None])
-        self.assertEqual(len(self.at.dataframe), 0)
+        self.assertEqual(len(self.at.table), 0)
         self.assertIn("Choose a report", self.at.main.caption[-1].value)
         self.at.selectbox[0].select(self.at.selectbox[0].options[0]).run()  # one is not enough
-        self.assertEqual(len(self.at.dataframe), 0)
+        self.assertEqual(len(self.at.table), 0)
 
     def test_latest_quarter_is_listed_first_and_all_periods_last(self):
         self.open("views/2_Reports.py")
@@ -262,7 +262,7 @@ class TestReports(AppTestCase):
             with self.subTest(template):
                 self.at.selectbox[0].select(template).run()
                 self.assertFalse(self.at.exception, self.at.exception)
-                self.assertGreater(len(self.at.dataframe), 0)
+                self.assertGreater(len(self.at.table), 0)
 
     def test_summary_cards_show_the_headline_indicators_safely(self):
         from core.reports import load_templates
@@ -275,16 +275,32 @@ class TestReports(AppTestCase):
             expected = [i["short_label"] for i in template["indicators"] if i.get("headline")]
             with self.subTest(template_id):
                 self.at.selectbox[0].select(template_id).run()
-                self.assertEqual([m.label for m in self.at.metric], expected)
-                for m in self.at.metric:
+                summary = list(self.at.metric)[:len(expected)]  # the summary row comes first
+                self.assertEqual([m.label for m in summary], expected)
+                for m in self.at.metric:  # summary cards AND single-number cards
                     self.assertFalse(m.value.strip() in {"1", "2", "3", "4"}, m.value)
+
+    def test_report_is_a_grid_of_cards_with_how_counted(self):
+        from core.reports import load_templates
+        self.load_sample()
+        self.open("views/2_Reports.py")
+        self.at.selectbox[0].select("dsd_quarterly")
+        self.at.selectbox[1].select("All periods").run()
+        indicators = load_templates()["dsd_quarterly"]["indicators"]
+        tables = [i for i in indicators if i.get("by")]
+        self.assertEqual(len(self.at.table), len(tables))  # single values are big numbers
+        captions = " ".join(c.value for c in self.at.main.caption)
+        self.assertIn("Records where services include Shelter.", captions)
+        for t in self.at.table:  # every table cell is safe
+            for value in t.value.to_numpy().ravel():
+                self.assertNotIn(str(value).strip(), {"1", "2", "3", "4"})
 
     def test_new_org_with_no_records_still_builds_a_report(self):
         self.open("views/2_Reports.py")
         self.at.selectbox[0].select(self.at.selectbox[0].options[0])
         self.at.selectbox[1].select("All periods").run()
         self.assertFalse(self.at.exception, self.at.exception)
-        self.assertEqual(len(self.at.metric), 4)
+        self.assertEqual([m.value for m in list(self.at.metric)[:4]], ["0", "0", "0", "0"])
 
     def test_no_developer_text_on_the_page(self):
         self.open("views/2_Reports.py")
