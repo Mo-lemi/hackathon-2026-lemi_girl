@@ -34,14 +34,13 @@ RATES = {
 
 # Bump this whenever the way mock data is generated changes: the local database then rebuilds
 # itself with the new mock data (see storage.init_db).
-MOCK_VERSION = 4
+MOCK_VERSION = 5
 
 # Each sample organisation has a profile, so its reports tell a believable story and the
 # Sector Dashboard shows real differences. Anything not set here uses the defaults above.
 #   share          = share of the 400 sample records (Org D is small on purpose: lots of "<5")
 #   weights        = overrides for WEIGHTS (bigger = more common)
 #   rates          = overrides for RATES, per multiselect field
-#   shelter_nights = (min, max) nights for clients in shelter
 PROFILES = {
     "Org A": {
         "label": "counselling centre", "share": 0.40,
@@ -55,7 +54,6 @@ PROFILES = {
         "rates": {"services": {"Shelter": 0.75, "Counselling": 0.7},
                   "violence_type": {"Physical": 0.85, "Emotional / psychological": 0.7,
                                     "Financial": 0.55}},
-        "shelter_nights": (14, 90),
     },
     "Org C": {
         "label": "legal and court support", "share": 0.22,
@@ -105,9 +103,6 @@ def _wait(rng, progress):
 
 def _number(rng, name, record, profile):
     in_shelter = "Shelter" in record.get("services", "").split(";")
-    if name == "shelter_nights":
-        low, high = profile.get("shelter_nights", (1, 30))
-        return rng.randint(low, high) if in_shelter else 0
     if name == "children_accompanying":
         return rng.choices([0, 1, 2, 3], weights=[50, 25, 15, 10])[0] if in_shelter else 0
     return 0

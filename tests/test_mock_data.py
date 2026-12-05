@@ -43,12 +43,12 @@ class TestProfiles(unittest.TestCase):
         self.assertGreater(service_rate(a, "Counselling"), 0.9)
         self.assertEqual(top_form(a), "Emotional / psychological")
 
-    def test_org_b_shelter_has_most_shelter_nights_and_safety_plans(self):
+    def test_org_b_shelter_has_most_shelter_clients_and_safety_plans(self):
         b = self.org["Org B"]
         self.assertEqual(top_form(b), "Physical")
         self.assertGreater(service_rate(b, "Shelter"), 0.6)
-        nights = self.records.groupby("org")["shelter_nights"].sum()
-        self.assertEqual(nights.idxmax(), "Org B")
+        shelter = self.records.groupby("org").apply(lambda g: service_rate(g, "Shelter"))
+        self.assertEqual(shelter.idxmax(), "Org B")
         plans = self.records.groupby("org")["safety_plan"].apply(lambda s: share(s, "Yes"))
         self.assertEqual(plans.idxmax(), "Org B")
 

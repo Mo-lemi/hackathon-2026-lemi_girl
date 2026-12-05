@@ -34,7 +34,7 @@ class TestHeaders(ReportCase):
                     self.assertEqual(list(r["display"].columns), [COUNT_COL])
 
     def test_sums_use_total_header(self):
-        r = self.build("dsd_quarterly")["shelter_bed_nights"]
+        r = self.build("dsd_quarterly")["children_accompanying"]
         self.assertEqual(list(r["display"].columns), ["Total"])
 
     def test_single_values_have_no_total_row(self):
@@ -113,9 +113,10 @@ class TestHowCounted(unittest.TestCase):
         self.assertEqual(describe(ind), "Records where services include Shelter.")
 
     def test_sum(self):
-        ind = {"type": "sum", "field": "shelter_nights", "where": [["services", "contains", "Shelter"]]}
-        self.assertEqual(describe(ind),
-                         "Sum of shelter nights, for records where services include Shelter.")
+        ind = {"type": "sum", "field": "children_accompanying",
+               "where": [["services", "contains", "Shelter"]]}
+        self.assertEqual(describe(ind), "Sum of children accompanying, for records where "
+                                        "services include Shelter.")
 
     def test_count_with_two_breakdowns(self):
         self.assertEqual(describe({"type": "count", "by": "age_band", "split": "sex"}),

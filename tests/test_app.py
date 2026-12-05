@@ -235,6 +235,10 @@ class TestIntake(AppTestCase):
         self.assertEqual(self.at.date_input[0].proto.min,
                          (date.today() - timedelta(days=365)).isoformat())
 
+    def test_no_bed_nights_box_on_intake(self):
+        self.open("views/1_Intake.py")
+        self.assertNotIn("bed-nights", " ".join(n.label for n in self.at.number_input).lower())
+
     def test_wait_time_is_a_dropdown(self):
         self.open("views/1_Intake.py")
         box = next(b for b in self.at.main.selectbox if b.label.startswith("How long"))
@@ -395,6 +399,20 @@ class TestSectorDashboard(AppTestCase):
         shorts = {i.get("short_label") for i in load_templates()["sector_overview"]["indicators"]
                   if i["type"] == "percent" and i.get("trend", True)}
         self.assertEqual(shorts, {"Seen within 48 hours", "Has a safety plan"})
+
+    def test_show_trend_for_dropdown(self):
+        self.open("views/3_Sector_Dashboard.py")
+        self.at.selectbox[0].select("All periods").run()
+        box = next(b for b in self.at.selectbox if b.label == "Show trend for")
+        self.assertEqual(box.value, "violence_type")  # starts on Forms of abuse, no empty chart
+        from core.reports import load_templates
+        for field, _ in load_templates()["sector_overview"]["trend_fields"]:
+            with self.subTest(field):
+                box.select(field).run()
+                self.assertFalse(self.at.exception, self.at.exception)
+                box = next(b for b in self.at.selectbox if b.label == "Show trend for")
+        captions = " ".join(c.value for c in self.at.main.caption)
+        self.assertIn("fewer than 5 clients in that group", captions)
 
     def test_more_than_one_form_is_a_metric_but_not_on_the_trend(self):
         self.open("views/3_Sector_Dashboard.py")

@@ -84,10 +84,8 @@ label = "How long did the client wait for their first service?"
 type = "select"
 options = ["Same day", "1-2 days", "3-7 days", "More than a week"]
 
-[[fields]]
-name = "shelter_nights"
-label = "Shelter bed-nights this period (0 if none)"
-type = "number"
+# No shelter bed-nights here on purpose: intake happens once, on day one, when nobody knows
+# how long the client will stay. Bed-nights belong in a later "update case at discharge" step.
 
 [[fields]]
 name = "children_accompanying"

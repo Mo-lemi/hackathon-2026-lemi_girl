@@ -21,7 +21,7 @@
 #   (template) periods -> which periods the report can be built for, any of:
 #                       "quarter", "year" (financial year), "all" (everything). Default ["quarter"].
 #   people           -> optional, for `sum`: true = the sum counts PEOPLE (e.g. children), so a
-#                       total of 1-4 is hidden as "<5" too. (Bed-nights are not people.)
+#                       total of 1-4 is hidden as "<5" too. (A sum of e.g. rand amounts would not be.)
 #   note             -> optional text shown under the indicator
 #   section          -> optional group heading on the Reports page, e.g. "Shelter" (default "Other")
 #   headline         -> optional: true = also show as a summary card at the top of the report
@@ -96,14 +96,6 @@ type = "count"
 where = [["services", "contains", "Shelter"]]
 
 [[templates.dsd_quarterly.indicators]]
-id = "shelter_bed_nights"
-section = "Shelter"
-label = "Shelter bed-nights"
-type = "sum"
-field = "shelter_nights"
-where = [["services", "contains", "Shelter"]]
-
-[[templates.dsd_quarterly.indicators]]
 id = "children_accompanying"
 section = "Shelter"
 label = "Children accompanying clients into shelter"
@@ -167,6 +159,12 @@ name = "Sector overview"
 audience = "Sector / public advocacy"
 description = "Anonymised trends across all organisations. Percentages only."
 periods = ["quarter", "year", "all"]
+# "Show trend for" dropdown on the Sector Dashboard: [intake field, name in the dropdown].
+# Left out on purpose: area (cases per township per quarter could point at locations) and
+# sex / disability (small groups, so the lines would be mostly gaps).
+trend_fields = [["violence_type", "Forms of abuse"], ["age_band", "Age group"],
+                ["services", "Services received"], ["referred_to", "Referred to"],
+                ["wait_for_first_service", "Wait for first service"]]
 
 [[templates.sector_overview.indicators]]
 id = "share_violence_type"

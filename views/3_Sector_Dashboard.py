@@ -2,7 +2,7 @@
 import pandas as pd
 import streamlit as st
 
-from core.reports import build_report, overall_row
+from core.reports import build_report, overall_row, share_trend
 from core.ui import period_filter, setup
 
 ctx = setup("Sector Dashboard")
@@ -57,3 +57,14 @@ for quarter, q_data in ctx["records"].groupby("quarter"):
         trend.setdefault(r["short_label"], {})[quarter] = (
             float(shown.rstrip("%")) if shown.endswith("%") else None)
 st.line_chart(pd.DataFrame(trend).sort_index(), y_label="%")
+
+# One intake field at a time (all of them on one chart would be ~40 unreadable lines).
+st.subheader("What changes over time")
+choices = dict(template.get("trend_fields", []))  # field name -> name in the dropdown
+if choices:
+    field = st.selectbox("Show trend for", list(choices), format_func=choices.get)
+    st.line_chart(share_trend(ctx["records"], field, fields), y_label="% of clients")
+    note = ("A client can have more than one, so the lines can add up to more than 100%. "
+            if fields[field]["type"] == "multiselect" else "")
+    st.caption(f"% of clients in each group, per quarter, all organisations. {note}"
+               "A gap means fewer than 5 clients in that group that quarter.")

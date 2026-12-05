@@ -367,6 +367,21 @@ def build_report(records, template, fields):
     return results
 
 
+def share_trend(records, field, fields):
+    """% of clients in each option of `field`, per quarter: quarters as rows, options as
+    columns (ready for st.line_chart). Built with the same suppressed share as the dashboard
+    bars, so a group under 5 is a gap (NaN), never a number. "None" options are left out."""
+    ind = {"id": "trend", "label": "", "type": "share", "by": field}
+    rows = {}
+    for quarter, data in records.groupby("quarter"):
+        chart = build_report(data, {"indicators": [ind]}, fields)[0]["chart"]
+        rows[quarter] = chart.iloc[:, 0]
+    options = [o for o in fields[field]["options"] if o != "None"]
+    trend = pd.DataFrame(rows).T.reindex(columns=options).sort_index()
+    trend.index.name = None
+    return trend
+
+
 def overall_row(result):
     """The row with the overall figure: the Total row, or the only row of a single value."""
     return result["display"].iloc[-1]

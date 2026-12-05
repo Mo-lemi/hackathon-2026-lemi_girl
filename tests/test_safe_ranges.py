@@ -96,7 +96,7 @@ class TestPeopleSums(unittest.TestCase):
     def test_one_child_from_five_clients_is_hidden(self):
         self.assertEqual(self.build([0, 0, 0, 1, 0], people=True), "<5")
 
-    def test_bed_nights_style_sum_is_not(self):
+    def test_a_sum_that_is_not_people_is_not(self):
         self.assertEqual(self.build([0, 0, 0, 1, 0], people=False), "1")
 
     def test_fewer_than_5_clients_is_still_hidden(self):
