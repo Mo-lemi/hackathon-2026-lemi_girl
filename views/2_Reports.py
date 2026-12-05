@@ -11,27 +11,25 @@ ctx = setup("Reports")
 templates = ctx["templates"]
 
 st.title("Reports")
-st.write("Build a DSD or donor report for one organisation.")
+st.write("Build a DSD or donor report from your organisation's intake records.")
 
 # The sector template is for the dashboard, not for one organisation's report.
 report_ids = [t for t in templates if t != "sector_overview"]
 
-# All three boxes start empty, so the user consciously picks what goes into the report.
-c1, c2, c3 = st.columns(3)
+# Only the signed-in organisation's records, ever. Both boxes start empty.
+org = ctx["org"]
+org_records = ctx["records"][ctx["records"]["org"] == org]
+c1, c2 = st.columns(2)
 with c1:
-    org = st.selectbox("Organisation", ctx["cfg"]["orgs"], index=None,
-                       placeholder="Choose an organisation")
-with c2:
     template_id = st.selectbox("Report", report_ids, index=None, placeholder="Choose a report",
                                format_func=lambda t: templates[t]["name"])
-with c3:
-    data, period = period_filter(ctx["records"], placeholder="Choose a period")
+with c2:
+    data, period = period_filter(org_records, placeholder="Choose a period")
 
-if not (org and template_id and period):
-    st.caption("Choose an organisation, a report and a period to build the report.")
+if not (template_id and period):
+    st.caption("Choose a report and a period to build the report.")
     st.stop()
 
-data = data[data["org"] == org]
 template = templates[template_id]
 
 # One short line instead of a heading + info box: who it's for, what it's built from.

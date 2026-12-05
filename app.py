@@ -1,25 +1,38 @@
-"""Entry point, sidebar menu and sidebar extras. Run with: python -m streamlit run app.py
+"""Entry point, sign-in gate, sidebar menu and sidebar extras.
+Run with: python -m streamlit run app.py
 
-st.navigation lets us name each page in the sidebar (so the first item says "Home",
-not the file name "app"). Anything put in st.sidebar here shows on EVERY page, under the
-page links, so the safety notes and demo tools live here once instead of on each page.
+Page files live in views/ (not pages/): a folder called pages/ switches Streamlit into its
+old automatic-menu mode, which clashes with st.navigation.
+
+Until an organisation signs in, the ONLY page that exists is "Sign in" (so no other page can
+be opened, even by typing its address). After sign-in, st.navigation lists the real pages.
+Anything put in st.sidebar here shows on EVERY page, under the page links.
 """
 import streamlit as st
 
-from core import storage
+from core import auth, storage
 from core.anonymise import THRESHOLD
+
+if auth.signed_in_org() is None:
+    sign_in = st.Page("views/0_Sign_in.py", title="Sign in", icon=":material/login:")
+    st.navigation([sign_in], position="hidden").run()
+    st.stop()
 
 pages = [
     st.Page("home.py", title="Home", icon=":material/home:", default=True),
-    st.Page("pages/1_Intake.py", title="Intake", icon=":material/edit_note:", url_path="intake"),
-    st.Page("pages/2_Reports.py", title="Reports", icon=":material/description:",
+    st.Page("views/1_Intake.py", title="Intake", icon=":material/edit_note:", url_path="intake"),
+    st.Page("views/2_Reports.py", title="Reports", icon=":material/description:",
             url_path="reports"),
-    st.Page("pages/3_Sector_Dashboard.py", title="Sector Dashboard",
+    st.Page("views/3_Sector_Dashboard.py", title="Sector Dashboard",
             icon=":material/insights:", url_path="sector-dashboard"),
 ]
 page = st.navigation(pages)
 
 with st.sidebar:
+    st.caption(f"Signed in as **{auth.signed_in_org()}**")
+    if st.button("Sign out", icon=":material/logout:"):
+        auth.sign_out()
+        st.rerun()
     with st.expander("How survivor data is protected"):
         st.markdown(
             f"""

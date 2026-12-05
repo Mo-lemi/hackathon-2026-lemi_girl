@@ -23,14 +23,15 @@ if saved_cfn:
 
 form_number = st.session_state.setdefault("intake_form_number", 0)
 with st.form(f"intake_{form_number}"):
-    # Dropdowns start empty, so a rushed save can't record default answers nobody chose.
-    org = st.selectbox("Organisation", cfg["orgs"], index=None, placeholder="Choose an organisation")
     register_number = st.text_input(
-        "Your organisation's register / file number",
-        help="Used only to create the anonymised Client File Number. It is NOT stored.",
+        "Client's file number (from your register)",
+        placeholder="e.g. 2026-0142",
+        help="The number your organisation already gives this client in its paper register or "
+             "client file. It is turned into an anonymised Client File Number and is NOT stored.",
     )
     intake_date = st.date_input("Date of first contact", value=date.today(), max_value=date.today())
 
+    # Dropdowns start empty, so a rushed save can't record default answers nobody chose.
     values = {}
     cols = st.columns(2)
     for i, field in enumerate(cfg["fields"]):
@@ -48,12 +49,13 @@ with st.form(f"intake_{form_number}"):
 
 if submitted:
     labels = {f["name"]: f["label"] for f in cfg["fields"]}
-    missing = ([] if org else ["Organisation"]) + [labels[n] for n, v in values.items() if v is None]
+    missing = [labels[n] for n, v in values.items() if v is None]
     if not register_number.strip():
         st.error("Enter the register / file number so a Client File Number can be created.")
     elif missing:
         st.error("Please choose: " + ", ".join(missing) + ". Nothing was saved.")
     else:
+        org = ctx["org"]  # always the signed-in organisation
         cfn = make_cfn(org, register_number, ctx["key"])
         record = {"cfn": cfn, "org": org, "intake_date": intake_date.isoformat(), **values}
         storage.add_record(cfg, record)
