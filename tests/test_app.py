@@ -264,6 +264,28 @@ class TestReports(AppTestCase):
                 self.assertFalse(self.at.exception, self.at.exception)
                 self.assertGreater(len(self.at.dataframe), 0)
 
+    def test_summary_cards_show_the_headline_indicators_safely(self):
+        from core.reports import load_templates
+        self.load_sample()
+        self.open("views/2_Reports.py")
+        self.at.selectbox[1].select("All periods")
+        for template_id, template in load_templates().items():
+            if template_id == "sector_overview":
+                continue
+            expected = [i["short_label"] for i in template["indicators"] if i.get("headline")]
+            with self.subTest(template_id):
+                self.at.selectbox[0].select(template_id).run()
+                self.assertEqual([m.label for m in self.at.metric], expected)
+                for m in self.at.metric:
+                    self.assertFalse(m.value.strip() in {"1", "2", "3", "4"}, m.value)
+
+    def test_new_org_with_no_records_still_builds_a_report(self):
+        self.open("views/2_Reports.py")
+        self.at.selectbox[0].select(self.at.selectbox[0].options[0])
+        self.at.selectbox[1].select("All periods").run()
+        self.assertFalse(self.at.exception, self.at.exception)
+        self.assertEqual(len(self.at.metric), 4)
+
     def test_no_developer_text_on_the_page(self):
         self.open("views/2_Reports.py")
         page_text = " ".join(m.value for m in self.at.markdown)
