@@ -13,39 +13,94 @@
 **Problem Statement 3: Automated Compliance Reporting & Sector-Wide Impact Insights.**
 
 ## Solution overview
-_Work in progress. Final version to be written on the day._
+**Khepcha** ("Khepcha it once."): capture a case once, and the DSD and donor reports build
+themselves.
 
-An intake-to-reporting pipeline for GBV NGOs, built in Streamlit:
+Social workers at GBV organisations spend hours every quarter counting paper registers and
+spreadsheets to fill in DSD and donor reports, time that should go to clients. And because every
+organisation reports separately, the sector has no shared, anonymised picture of what survivors
+need. Khepcha is an intake-to-reporting pipeline built in Streamlit:
 
-1. **Intake:** social workers capture standardised case metrics at the point of service. Each record
-   is linked to an anonymised **Client File Number** (a keyed hash of the organisation's own register
-   number, so the raw number is never stored).
-2. **Reports:** DSD and donor report templates are generated automatically from the captured data.
-   The report fields come from a config file, so a new template can be added without changing code.
-3. **Sector Dashboard:** anonymised, aggregated trends across organisations, for funding advocacy.
+1. **Sign in / register:** each organisation registers with its name and a password, then signs
+   in by typing them. The sign-in page never lists which organisations use Khepcha, because a
+   public list of shelters and NGOs is itself sensitive.
+2. **Intake:** a social worker records a case at the point of service, using dropdowns only (age
+   group, area, type of violence, services given, referral, ...). The client's existing register
+   or file number is turned into an anonymised **Client File Number (CFN)**, and the register
+   number itself is never stored.
+3. **Reports:** pick a report (DSD quarterly or donor results) and a period. The report is built
+   from that organisation's own records only, with a line saying exactly what it was built from,
+   and can be downloaded. Report fields come from a config file
+   (`config/report_templates.toml`), so the real DSD template can be added without code changes.
+4. **Sector Dashboard:** anonymised, sector-wide trends (percentages only) across every
+   organisation on the platform, for funding advocacy. Includes a quarterly trend of service
+   quality (clients seen within 48 hours, clients with a safety plan).
 
 **Survivor-safety rules built in:**
-- No names, ID numbers, phone numbers or addresses are captured. Age bands and areas only.
-- Counts below 5 are shown as "<5" in every table, chart and export (small-number suppression).
-- Sector-level figures are shown as percentages with clear denominators.
+- **No names, ID numbers, phone numbers or addresses** are captured. Age bands and areas only.
+- **Client File Numbers** are a keyed hash (HMAC-SHA256) of the organisation's register number.
+  They link a client's records without storing the number, and can't be reversed without the
+  secret key.
+- **Small-number suppression:** any count from 1 to 4 is shown as "<5" in every table, chart and
+  export. Where a hidden number could be worked out from a total, a second cell is also hidden
+  (shown as "hidden"). Automated tests check this for every organisation, report and quarter.
+- Each organisation only ever sees its own records. Sector figures are **percentages with clear
+  denominators**, never raw case lists.
+- Organisation passwords are stored only as salted PBKDF2-SHA256 hashes.
 - **All data in this project is synthetic (mock) data.** No real survivor, client or organisational
-  data is used.
+  data is used. The four sample organisations (Org A-D) are fictional.
+
+**Demo limits (honest notes):** sign-in is a demo login (one shared password per organisation,
+anyone can register). In production, new organisations would be approved by a network
+administrator and staff would get their own accounts. Report templates are drafts based on typical
+Victim Empowerment Programme reporting, to be replaced by the real DSD template.
 
 ## How to run
 ```bash
 pip install -r requirements.txt
-streamlit run app.py
+python -m streamlit run app.py
 ```
-Optional: copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and set your own
-secret key. Without it the app runs with a clearly labelled demo key.
+Then either:
+- **sign in as a sample organisation:** type `Org A`, `Org B`, `Org C` or `Org D` with the
+  password `demo`. Each has a year of fictional history with its own profile (A counselling
+  centre, B shelter, C legal and court support, D small youth project, small enough to show "<5"
+  suppression); or
+- **register a new organisation** on the sign-in page. It starts empty; use **Demo tools → Load
+  sample history** in the sidebar to give it fictional past cases.
 
-Run the tests (Python's built-in `unittest`, nothing extra to install):
+**Demo tools → Reset demo data** deletes everything (including registered organisations) and
+reloads the sample data.
+
+Optional: copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and set your own
+`CFN_SECRET_KEY`. Without it the app uses a clearly labelled demo key.
+
+### Tests
+Python's built-in `unittest`, nothing extra to install:
 ```bash
 python -m unittest -v
 ```
-They check the Client File Numbers, that no count from 1 to 4 ever reaches a table, chart or
-CSV export, and click through every page of the app headless. They use a temporary database,
-so the demo data is not touched.
+The tests check:
+- Client File Numbers and password hashing.
+- That no count from 1 to 4 ever reaches a table, chart or export, and that "<5" is only shown
+  when the number really is 1 to 4.
+- That each organisation only sees its own records.
+- The whole app, clicked through headless: sign-in, registration, intake, reports and the
+  dashboard.
+
+They use a temporary database, so the demo data is not touched.
+
+### Project layout
+| Path | What it is |
+|---|---|
+| `app.py` | Entry point: sign-in gate, page menu, sidebar |
+| `home.py`, `views/` | The pages (sign in, home, intake, reports, sector dashboard) |
+| `config/intake_fields.toml` | Intake form fields, sample organisations, financial year start |
+| `config/report_templates.toml` | DSD, donor and sector report templates |
+| `core/anonymise.py` | Client File Numbers and small-number suppression |
+| `core/reports.py` | Builds report tables from the templates (only suppressed tables leave it) |
+| `core/auth.py`, `core/storage.py` | Registration and sign-in; SQLite storage |
+| `core/mock_data.py` | Fictional sample data and organisation profiles |
+| `tests/` | Automated tests |
 
 ## Open-source declarations
 Every third-party library, framework and API used in this project, with its licence:
@@ -54,8 +109,10 @@ Every third-party library, framework and API used in this project, with its lice
 |---|---|---|
 | [Streamlit](https://github.com/streamlit/streamlit) | Web app framework | Apache 2.0 |
 | [pandas](https://github.com/pandas-dev/pandas) | Data tables and aggregation | BSD-3-Clause |
-| Python standard library (`sqlite3`, `hmac`, `hashlib`, `tomllib`, `random`) | Storage, hashing, config, mock data | PSF License |
+| Python standard library (`sqlite3`, `hmac`, `hashlib`, `os`, `tomllib`, `random`, `unittest`) | Storage, hashing, passwords, config, mock data, tests | PSF License |
 | [SQLite](https://sqlite.org) (bundled with Python) | Local database | Public domain |
+
+No third-party APIs are used.
 
 ---
 
