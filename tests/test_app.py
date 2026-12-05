@@ -119,6 +119,7 @@ class TestSignInPage(AppTestCase):
         self.assertEqual(len(self.at.error), 1)
         self.sign_in("org a", "demo")
         self.assertIn("Org A", self.at.sidebar.caption[0].value)
+        self.assertIn("counselling centre", self.at.sidebar.caption[0].value)
         mine = (storage.load_records()["org"] == "Org A").sum()
         self.assertEqual(self.at.metric[0].value, f"{mine:,}")  # it already has history
         self.assertNotIn("Load sample history", [b.label for b in self.at.sidebar.button])
@@ -281,6 +282,17 @@ class TestSectorDashboard(AppTestCase):
         self.assertIn("Sector-wide insights", self.at.main.caption[0].value)
         self.assertNotIn("organisations", self.at.main.caption[0].value)
 
+    def test_trend_uses_short_names_and_explains_itself(self):
+        self.open("views/3_Sector_Dashboard.py")
+        self.at.selectbox[0].select("All periods").run()
+        captions = " ".join(c.value for c in self.at.main.caption)
+        self.assertIn("all quarters", captions)
+        # The line chart's data uses the short labels, so the legend isn't cut off.
+        from core.reports import load_templates
+        shorts = {i.get("short_label") for i in load_templates()["sector_overview"]["indicators"]
+                  if i["type"] == "percent"}
+        self.assertEqual(shorts, {"Seen within 48 hours", "Has a safety plan"})
+
 
 class TestStorage(AppTestCase):
     def test_database_is_rebuilt_when_the_org_list_changes(self):
@@ -291,6 +303,25 @@ class TestStorage(AppTestCase):
         self.assertEqual(set(storage.load_records()["org"]), {"Old org"})
         storage.init_db(cfg, "k")  # new org names in the config -> fresh mock data
         self.assertEqual(set(storage.load_records()["org"]), set(cfg["network_orgs"]))
+
+
+class TestMockVersion(AppTestCase):
+    register_as = None
+
+    def test_database_rebuilds_when_the_mock_data_version_changes(self):
+        import sqlite3
+        from core.reports import load_intake_config
+        cfg = load_intake_config()
+        storage.add_org("Lerato NGO", *auth.hash_password(PASSWORD))
+        storage.add_sample_history(cfg, "k", "Lerato NGO")
+        conn = sqlite3.connect(storage.DB_PATH)  # pretend the file holds old mock data
+        conn.execute("PRAGMA user_version = 1")
+        conn.close()  # Windows can't delete an open file
+        storage.init_db(cfg, "k")
+        self.assertNotIn("Lerato NGO", set(storage.load_records()["org"]))
+        self.assertFalse(storage.get_org("Lerato NGO")["sample_loaded"])  # can load it again
+        self.assertTrue(storage.get_org("Org A")["sample_loaded"])
+        self.assertIsNotNone(storage.get_org("Lerato NGO"))  # the registration itself is kept
 
 
 class TestDemoTools(AppTestCase):

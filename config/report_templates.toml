@@ -170,11 +170,13 @@ where = [["referred_to", "!=", "None"]]
 [[templates.sector_overview.indicators]]
 id = "sector_48h"
 label = "% of clients who got a first service within 48 hours"
+short_label = "Seen within 48 hours"
 type = "percent"
 numerator_where = [["hours_to_first_service", "<=", 48]]
 
 [[templates.sector_overview.indicators]]
 id = "sector_safety_plan"
 label = "% of clients with a safety plan"
+short_label = "Has a safety plan"
 type = "percent"
 numerator_where = [["safety_plan", "==", "Yes"]]

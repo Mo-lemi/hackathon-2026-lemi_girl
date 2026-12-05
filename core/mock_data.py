@@ -27,32 +27,77 @@ WEIGHTS = {
 SERVICE_RATES = {"Counselling": 0.8, "Shelter": 0.2, "Court support": 0.15,
                  "Legal advice": 0.2, "Medical support": 0.15, "Economic empowerment": 0.1}
 
-# Share of records per org. The last org is small on purpose, so suppression shows up.
-ORG_SHARES = [0.40, 0.30, 0.22, 0.08]
+# Bump this whenever the way mock data is generated changes: the local database then rebuilds
+# itself with the new mock data (see storage.init_db).
+MOCK_VERSION = 2
+
+# Each sample organisation has a profile, so its reports tell a believable story and the
+# Sector Dashboard shows real differences. Anything not set here uses the defaults above.
+#   share          = share of the 400 sample records (Org D is small on purpose: lots of "<5")
+#   weights        = overrides for WEIGHTS (bigger = more common)
+#   service_rates  = overrides for SERVICE_RATES
+#   shelter_nights = (min, max) nights for clients in shelter
+PROFILES = {
+    "Org A": {
+        "label": "counselling centre", "share": 0.40,
+        "weights": {"violence_type": {"Physical": 30, "Sexual": 15,
+                                      "Emotional / psychological": 45, "Economic": 8}},
+        "service_rates": {"Counselling": 0.97, "Shelter": 0.05},
+    },
+    "Org B": {
+        "label": "shelter", "share": 0.30,
+        "weights": {"violence_type": {"Physical": 55, "Sexual": 20,
+                                      "Emotional / psychological": 15, "Economic": 8},
+                    "safety_plan": {"Yes": 85, "No": 15}},
+        "service_rates": {"Shelter": 0.75, "Counselling": 0.7},
+        "shelter_nights": (14, 90),
+    },
+    "Org C": {
+        "label": "legal and court support", "share": 0.22,
+        "weights": {"referred_to": {"None": 15, "SAPS": 35, "Court": 30,
+                                    "Clinic / hospital": 8, "Thuthuzela Care Centre": 7}},
+        "service_rates": {"Court support": 0.7, "Legal advice": 0.75, "Counselling": 0.45,
+                          "Shelter": 0.05},
+    },
+    "Org D": {
+        "label": "small youth outreach project", "share": 0.08,
+        "weights": {"age_band": {"0-17": 25, "18-24": 55, "25-34": 12, "35-49": 3, "50+": 1},
+                    "violence_type": {"Sexual": 55, "Physical": 20}},
+        "service_rates": {"Counselling": 0.9, "Shelter": 0.05},
+    },
+}
 
 
-def _pick(rng, field):
-    weights_for = WEIGHTS.get(field["name"], {})
+def profile_label(org):
+    """Short description of a sample organisation, e.g. "shelter" (None for other orgs)."""
+    return PROFILES.get(org, {}).get("label")
+
+
+def _pick(rng, field, profile):
+    weights_for = {**WEIGHTS.get(field["name"], {}),
+                   **profile.get("weights", {}).get(field["name"], {})}
     weights = [weights_for.get(option, 1) for option in field["options"]]
     return rng.choices(field["options"], weights=weights)[0]
 
 
-def _pick_many(rng, field):
-    chosen = [o for o in field["options"] if rng.random() < SERVICE_RATES.get(o, 0.15)]
+def _pick_many(rng, field, profile):
+    rates = {**SERVICE_RATES, **profile.get("service_rates", {})}
+    chosen = [o for o in field["options"] if rng.random() < rates.get(o, 0.15)]
     return chosen or [field["options"][0]]  # everyone gets at least one service
 
 
-def _number(rng, name, record):
+def _number(rng, name, record, profile, progress):
+    """`progress` runs from 0 (first day of the sample) to 1 (last day)."""
     in_shelter = "Shelter" in record.get("services", "").split(";")
     if name == "hours_to_first_service":
-        bucket = rng.random()
-        if bucket < 0.7:
-            return rng.randint(0, 24)
-        if bucket < 0.9:
-            return rng.randint(25, 72)
-        return rng.randint(73, 168)
+        # Built-in trend: the share seen within 48 hours climbs from about 55% to about 85%
+        # over the year (the story: less time on paperwork, more time for clients).
+        if rng.random() < 0.55 + 0.30 * progress:
+            return rng.randint(0, 48)
+        return rng.randint(49, 168)
     if name == "shelter_nights":
-        return rng.randint(1, 90) if in_shelter else 0
+        low, high = profile.get("shelter_nights", (1, 30))
+        return rng.randint(low, high) if in_shelter else 0
     if name == "children_accompanying":
         return rng.choices([0, 1, 2, 3], weights=[50, 25, 15, 10])[0] if in_shelter else 0
     return 0
@@ -64,27 +109,29 @@ def generate_records(intake_cfg, key, n=400, seed=42,
     (default: the background network organisations from the config)."""
     rng = random.Random(seed)
     orgs = orgs or intake_cfg["network_orgs"]
-    shares = (ORG_SHARES + [0.2] * len(orgs))[: len(orgs)]
+    shares = [PROFILES.get(org, {}).get("share", 0.2) for org in orgs]
     days = (end - start).days
 
     rows = []
     for i in range(n):
         org = rng.choices(orgs, weights=shares)[0]
+        profile = PROFILES.get(org, {})
+        day = rng.randint(0, days)
         record = {
             # Fake register number -> CFN. The register number itself is not kept.
             "cfn": make_cfn(org, f"REG-{i:05d}", key),
             "org": org,
-            "intake_date": (start + timedelta(days=rng.randint(0, days))).isoformat(),
+            "intake_date": (start + timedelta(days=day)).isoformat(),
         }
         # Selects first, so number fields can depend on them (e.g. shelter nights).
         for field in intake_cfg["fields"]:
             if field["type"] == "select":
-                record[field["name"]] = _pick(rng, field)
+                record[field["name"]] = _pick(rng, field, profile)
             elif field["type"] == "multiselect":
-                record[field["name"]] = ";".join(_pick_many(rng, field))
+                record[field["name"]] = ";".join(_pick_many(rng, field, profile))
         for field in intake_cfg["fields"]:
             if field["type"] == "number":
-                record[field["name"]] = _number(rng, field["name"], record)
+                record[field["name"]] = _number(rng, field["name"], record, profile, day / days)
         rows.append(record)
 
     return pd.DataFrame(rows).sort_values("intake_date", ignore_index=True)

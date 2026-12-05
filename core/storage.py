@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from core.mock_data import generate_records
+from core.mock_data import MOCK_VERSION, generate_records
 
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "intake.db"
 BASE_COLUMNS = {"cfn": "TEXT", "org": "TEXT", "intake_date": "TEXT"}
@@ -54,8 +54,8 @@ def init_db(intake_cfg, key, mock_rows=400):
     """Create the table if needed and fill it with mock data if it is empty.
 
     If the config changed since the table was made (new fields, e.g. the real DSD fields, or
-    organisations that are no longer in the list), the demo table is dropped and rebuilt with
-    fresh mock data.
+    organisations that are no longer in the list), or the mock data generator changed
+    (MOCK_VERSION), the demo table is dropped and rebuilt with fresh mock data.
     """
     columns = expected_columns(intake_cfg)
     with _connect() as conn:
@@ -67,8 +67,16 @@ def init_db(intake_cfg, key, mock_rows=400):
             stored_orgs = {row[0] for row in conn.execute("SELECT DISTINCT org FROM records")}
             registered = {row[0] for row in conn.execute("SELECT name FROM orgs")}
             rebuild = bool(stored_orgs - set(intake_cfg["network_orgs"]) - registered)
+        # user_version is a spare number SQLite keeps in the file; we store MOCK_VERSION in it.
+        if existing and conn.execute("PRAGMA user_version").fetchone()[0] != MOCK_VERSION:
+            rebuild = True
         if rebuild:
             conn.execute("DROP TABLE records")
+            # Registered orgs lose their sample history too, so let them load it again.
+            # (The sample orgs Org A-D get theirs back from the fresh mock data below.)
+            conn.execute("UPDATE orgs SET sample_loaded = 0")
+            for org in intake_cfg["network_orgs"]:
+                conn.execute("UPDATE orgs SET sample_loaded = 1 WHERE name = ?", (org,))
         column_sql = ", ".join(f"{name} {sql_type}" for name, sql_type in columns.items())
         conn.execute(
             f"CREATE TABLE IF NOT EXISTS records (id INTEGER PRIMARY KEY AUTOINCREMENT, {column_sql})"
@@ -76,6 +84,7 @@ def init_db(intake_cfg, key, mock_rows=400):
         if conn.execute("SELECT COUNT(*) FROM records").fetchone()[0] == 0:
             mock = generate_records(intake_cfg, key, n=mock_rows)
             mock.to_sql("records", conn, if_exists="append", index=False)
+            conn.execute(f"PRAGMA user_version = {int(MOCK_VERSION)}")
 
 
 def load_records():

@@ -41,12 +41,14 @@ for i, r in enumerate(shares):
 
 # Trend of the quality indicators per quarter (suppressed per quarter).
 st.subheader("Trend by quarter")
+st.caption("Service quality across the sector, all quarters (not only the period chosen above). "
+           "Higher is better. A gap means too few clients that quarter to show safely.")
 percent_only = {"indicators": [i for i in template["indicators"] if i["type"] == "percent"]}
 trend = {}  # {indicator label: {quarter: %}}
 for quarter, q_data in ctx["records"].groupby("quarter"):
     for r in build_report(q_data, percent_only, fields):
         # Read the already-suppressed Total; "hidden" becomes a gap in the line.
         shown = overall_row(r)["%"]
-        trend.setdefault(r["label"], {})[quarter] = (
+        trend.setdefault(r["short_label"], {})[quarter] = (
             float(shown.rstrip("%")) if shown.endswith("%") else None)
 st.line_chart(pd.DataFrame(trend).sort_index(), y_label="%")

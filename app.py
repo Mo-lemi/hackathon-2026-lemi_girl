@@ -12,6 +12,7 @@ import streamlit as st
 
 from core import auth, storage
 from core.anonymise import THRESHOLD, get_secret_key
+from core.mock_data import profile_label
 from core.reports import load_intake_config
 
 if auth.signed_in_org() is None:
@@ -30,7 +31,9 @@ pages = [
 page = st.navigation(pages)
 
 with st.sidebar:
-    st.caption(f"Signed in as **{auth.signed_in_org()}**")
+    org = auth.signed_in_org()
+    profile = profile_label(org)  # only the sample organisations have one
+    st.caption(f"Signed in as **{org}**" + (f" · sample {profile}" if profile else ""))
     if st.button("Sign out", icon=":material/logout:"):
         auth.sign_out()
         st.rerun()
